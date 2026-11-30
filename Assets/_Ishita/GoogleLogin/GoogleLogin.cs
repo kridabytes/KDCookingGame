@@ -99,7 +99,7 @@ public class GoogleLogin : MonoBehaviour
         FirebaseApp app = FirebaseApp.DefaultInstance;
 
         app.Options.DatabaseUrl = new System.Uri(
-            "https://cookinggame-92a66-default-rtdb.firebaseio.com/"
+            "https://cooking-game-d0508-default-rtdb.firebaseio.com/"
         );
 
         auth = FirebaseAuth.DefaultInstance;

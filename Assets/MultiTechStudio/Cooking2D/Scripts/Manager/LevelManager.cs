@@ -74,6 +74,10 @@ namespace MultiTechStudio.Cooking2D
         [SerializeField]
         private GameObject beforeStartUi;
         public int LastUnlockedLevelIndex => _lastUnlocked;
+        /// <summary>The Home map scroll view with all level buttons (used by the key fly animation).</summary>
+        public ScrollRect LevelScroll => scrollViewLevelBtns;
+        /// <summary>True while the "Before Play" target panel is on screen (hints wait for it).</summary>
+        public bool IsBeforePlayShowing => beforeStartUi != null && beforeStartUi.activeInHierarchy;
         /// <summary>
         /// Zero-based index of the level to spawn.
         /// </summary>
@@ -106,16 +110,16 @@ namespace MultiTechStudio.Cooking2D
 
             
             //Need to change harshit
-          for (int i = 0; i < allLevelButtons.Length; i++)
-            {
+         // for (int i = 0; i < allLevelButtons.Length; i++)
+          //  {
 
-               int _no = 0;
-               bool _unlocked = false;
-               for (int j = i * 3; j < (i * 3) + 3; j++)
-                {
-                PlayerPrefs.SetInt(allLevelConfigs[j].name, 3);
-                }
-            }
+           //    int _no = 0;
+            //   bool _unlocked = false;
+            //   for (int j = i * 3; j < (i * 3) + 3; j++)
+            //    {
+            //    PlayerPrefs.SetInt(allLevelConfigs[j].name, 3);
+             //   }
+         //   }
 
             SetLevelBtns();
             SetLevelImage();
@@ -131,7 +135,7 @@ namespace MultiTechStudio.Cooking2D
             curLevelUpgradeNo = GetCurLevelUpgradeNo();
 
             //Need to change harshit
-             UiManager.TotalKey = 55;
+         //    UiManager.TotalKey = 55;
 
 
 

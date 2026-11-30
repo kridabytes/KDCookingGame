@@ -167,7 +167,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: cooking.com
+    Android: com.cooking.game
     Standalone: com.DefaultCompany.2DProject
   buildNumber:
     Standalone: 0

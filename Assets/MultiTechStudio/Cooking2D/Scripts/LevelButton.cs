@@ -18,6 +18,12 @@ namespace MultiTechStudio.Cooking2D
 
         public RewardType rewardType;
         public int levelNoDone;
+        private void OnEnable()
+        {
+            // Levels popup opened: if the key of this (won) level is still waiting, it flies to the lockObj now.
+            KeyCollectFx.OnLevelButtonShown(this);
+        }
+
         // Start is called before the first frame update
         void Start()
         {
@@ -36,11 +42,11 @@ namespace MultiTechStudio.Cooking2D
 
             BoosterManager.instance.SetBoosterUi();
             // for test comment Ishita
-           /* if (levelNoDone >= isLevelDone.Length)
+            if (levelNoDone >= isLevelDone.Length)
             {
                 LevelManager.Instance.OpenLevelCompleteUi();
                 return;
-            }*/
+            }
             LevelManager.Instance.OpenLevelSelectUi(this);
         }
 
@@ -51,7 +57,7 @@ namespace MultiTechStudio.Cooking2D
             levelTxt.text = (_levelNo + 1).ToString("00");
             levelBtn.interactable = _isInteractable;
             levelNoDone = _no;
-               levelNoDone = 0;//Need to change harshit
+              // levelNoDone = 0;//Need to change harshit
 
             isLevelDone = new bool[3];
             levelNo = new int[3];

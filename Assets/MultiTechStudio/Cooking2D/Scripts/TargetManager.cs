@@ -54,7 +54,21 @@ namespace MultiTechStudio.Cooking2D
         {
 
             if (PlayerPrefs.GetInt(giveReward, 1) > 0)
-                GiveLevelReward();
+                StartCoroutine(GiveLevelRewardWhenHomeReady());
+        }
+
+        /// <summary>
+        /// The win reward used to be given on the very first frame of the Home scene: the top bar
+        /// was not laid out yet and the loading screen was still on top, so the coins flew to the
+        /// wrong place / were not seen and the counter jumped. Wait a moment until Home is on screen.
+        /// (The reward flag stays set until it is given, so nothing is lost if the game is closed.)
+        /// </summary>
+        private IEnumerator GiveLevelRewardWhenHomeReady()
+        {
+            yield return null;
+            yield return new WaitForSeconds(0.6f);
+            Canvas.ForceUpdateCanvases();
+            GiveLevelReward();
         }
 
         // Update is called once per frame
@@ -269,6 +283,7 @@ namespace MultiTechStudio.Cooking2D
                     break;
                 case RewardType.Key:
                     PlayerPrefs.SetString(giveRewardType, giveRewardTypeKey);
+                    KeyCollectFx.RememberWonLevel(LevelManager.LevelIndex); // key flies from this level on the Home map
                     break;
             }
             PlayerPrefs.SetInt(giveRewardAmount, rewardAmount);
@@ -286,7 +301,9 @@ namespace MultiTechStudio.Cooking2D
                 Extensions.DiamondAdder(_giveRewardAmount);
             else if (_giveRewardType == giveRewardTypeKey)
             {
+                int _keysBefore = UiManager.TotalKey;
                 Extensions.KeyAdder(_giveRewardAmount);
+                KeyCollectFx.Play(_keysBefore, _giveRewardAmount); // key flies from the won level to the lock
             }
 
             Extensions.ScoreAdder(PlayerPrefs.GetInt(giveRewardCoins, 0));

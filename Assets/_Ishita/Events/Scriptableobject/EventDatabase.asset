@@ -15,7 +15,7 @@ MonoBehaviour:
   fallbackEventId: strawberry_2026_12
   events:
   - {fileID: 11400000, guid: 6ffa562b9182a1341a64690e291106d9, type: 2}
-  coinIcon: {fileID: 21300000, guid: 16402360b4fe14042b5a574a1502c018, type: 3}
+  coinIcon: {fileID: 21300000, guid: 53b41dd76297410b9b58289be7983df9, type: 3}
   diamondIcon: {fileID: 21300000, guid: 4c5e71d5bf37ee5419c5726375f93a1f, type: 3}
   keyIcon: {fileID: 21300000, guid: a44cc3aee1eea924db4a6dd5ed99b64a, type: 3}
   energyIcon: {fileID: 21300000, guid: ba28121db7ff4b36be0677739f880eb7, type: 3}

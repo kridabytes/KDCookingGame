@@ -163,6 +163,14 @@ public void StartTutorial()
         yield return null;
         yield return null;
 
+        // Let the "Before Play" panel (level targets) show first; the hint's dark layer
+        // used to start at the same moment and cover it.
+        if (step == 0)
+        {
+            HideHint();
+            yield return new WaitWhile(() => LevelManager.Instance != null && LevelManager.Instance.IsBeforePlayShowing);
+        }
+
         if (!isTutorialRunning)
         {
             showRoutine = null;
