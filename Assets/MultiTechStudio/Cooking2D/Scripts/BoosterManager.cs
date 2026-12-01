@@ -55,7 +55,7 @@ namespace MultiTechStudio.Cooking2D
         private static void SaveToCloud()
         {
             if (GoogleLogin.instance != null)
-                GoogleLogin.instance.SavePlayerDataToFirebase();
+                GoogleLogin.SaveToCloud();
         }
 
         public int GetCount(BoosterType type)

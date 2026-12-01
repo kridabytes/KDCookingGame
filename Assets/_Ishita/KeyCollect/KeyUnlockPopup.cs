@@ -40,6 +40,8 @@ public class KeyUnlockPopup : MonoBehaviour
     [Header("Find")]
     public float findScrollTime = 0.6f;
 
+    private int findTruck = -1;   // truck (0..3) of the chest that opened this popup
+
 
     private void Awake()
     {
@@ -68,6 +70,7 @@ public class KeyUnlockPopup : MonoBehaviour
             Debug.LogWarning("[KeyUnlockPopup] Not in the scene. Run Tools > Key Unlock > Build Popup.");
             return;
         }
+        Instance.findTruck = from != null ? TruckKeys.TruckOf(from.transform) : -1;
         Instance.Show(have, need, from);
     }
 
@@ -104,9 +107,11 @@ public class KeyUnlockPopup : MonoBehaviour
 
     private IEnumerator GoToCurrentLevel()
     {
-        LevelButton btn = CurrentLevelButton();
+        LevelButton btn = NextKeyLevelButton(findTruck);
         if (btn == null)
             yield break;
+        Debug.Log($"[KeyUnlockPopup] Find -> level {System.Array.IndexOf(LevelManager.Instance.allLevelButtons, btn) + 1} " +
+                  $"(level configs {string.Join(",", btn.levelNo ?? new int[0])}, done {btn.levelNoDone}/3)");
 
         // The current level is in another levels popup (e.g. still on truck 1): open that one.
         if (!btn.gameObject.activeInHierarchy)
@@ -137,20 +142,96 @@ public class KeyUnlockPopup : MonoBehaviour
             }
         }
 
-        // Small bounce so the eye finds the level.
+        // Clear "here it is": the level pulses 3 times, and its key icon pops too.
         Transform look = btn.transform;
-        look.DOComplete();
-        look.DOPunchScale(Vector3.one * 0.2f, 0.5f, 6, 0.6f).SetUpdate(true);
+        look.DOKill(true);
+        Vector3 baseScale = look.localScale;
+        Sequence pulse = DOTween.Sequence().SetUpdate(true).SetLink(look.gameObject).SetTarget(look);
+        for (int i = 0; i < 3; i++)
+        {
+            pulse.Append(look.DOScale(baseScale * 1.25f, 0.18f).SetEase(Ease.OutQuad));
+            pulse.Append(look.DOScale(baseScale, 0.22f).SetEase(Ease.InOutSine));
+        }
+        pulse.OnKill(() => { if (look != null) look.localScale = baseScale; });
+
+        if (btn.keyImg != null && btn.keyImg.activeInHierarchy)
+        {
+            Transform keyT = btn.keyImg.transform;
+            keyT.DOKill(true);
+            keyT.DOPunchRotation(new Vector3(0, 0, 25f), 1.1f, 8, 0.5f).SetUpdate(true);
+        }
     }
 
-    /// <summary>The map button of the level the player plays next.</summary>
+    /// <summary>
+    /// Where the player can win a key next: from the level the player has reached, the first
+    /// level that still has a not-played part whose reward is a Key.
+    /// If no level ahead gives a key, the level the player has reached.
+    /// </summary>
+    private static LevelButton NextKeyLevelButton(int truck = -1)
+    {
+        LevelManager lm = LevelManager.Instance;
+        LevelButton current = CurrentLevelButton();
+        if (lm == null || current == null || lm.allLevelConfigs == null)
+            return current;
+
+        // Chest of a truck: only that truck's levels can fill it.
+        if (truck >= 0 && TruckKeys.TruckOf(current.transform) != truck)
+        {
+            LevelButton first = null;
+            foreach (LevelButton b in lm.allLevelButtons)
+            {
+                if (b != null && TruckKeys.TruckOf(b.transform) == truck)
+                {
+                    first = b;
+                    break;
+                }
+            }
+            if (first != null)
+                current = first;
+        }
+
+        int start = System.Array.IndexOf(lm.allLevelButtons, current);
+        for (int i = Mathf.Max(0, start); i < lm.allLevelButtons.Length; i++)
+        {
+            LevelButton b = lm.allLevelButtons[i];
+            if (b == null || b.levelNo == null)
+                continue;
+            if (truck >= 0 && TruckKeys.TruckOf(b.transform) != truck)
+                continue;
+            for (int s = Mathf.Max(0, b.levelNoDone); s < b.levelNo.Length; s++)
+            {
+                int config = b.levelNo[s];
+                if (config >= 0 && config < lm.allLevelConfigs.Length
+                    && lm.allLevelConfigs[config] != null
+                    && lm.allLevelConfigs[config].rewardType == MultiTechStudio.Cooking2D.RewardType.Key)
+                    return b;
+            }
+        }
+        return current;
+    }
+
+    /// <summary>
+    /// The button of the level the player plays NEXT: the first level that is not finished yet
+    /// (not all of its stars done). LevelManager.LevelIndex can't be used: it keeps the level
+    /// that was last opened / played, so after winning level 9 it still pointed at level 9.
+    /// </summary>
     private static LevelButton CurrentLevelButton()
     {
         LevelManager lm = LevelManager.Instance;
         if (lm == null || lm.allLevelButtons == null || lm.allLevelButtons.Length == 0)
             return null;
-        int index = Mathf.Clamp(LevelManager.LevelIndex / 3, 0, lm.allLevelButtons.Length - 1);
-        return lm.allLevelButtons[index];
+
+        LevelButton last = null;
+        foreach (LevelButton b in lm.allLevelButtons)
+        {
+            if (b == null)
+                continue;
+            last = b;
+            int total = b.isLevelDone != null && b.isLevelDone.Length > 0 ? b.isLevelDone.Length : 3;
+            if (b.levelNoDone < total)
+                return b;   // first level that still has something to play
+        }
+        return last;        // everything finished: the last level
     }
 
     /// <summary>Opens the levels popup (Levels01..04) holding <paramref name="t"/> and closes the others.</summary>

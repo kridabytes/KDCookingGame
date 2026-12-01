@@ -41,7 +41,6 @@ public class EventConfig : ScriptableObject
     public Sprite pointIcon;
     public Sprite banner;
     public Sprite grandChest;
-    public Color tintColor = new Color(1f, 0.85f, 0.9f, 1f);
 
     [Header("Reward track")]
     public List<EventMilestone> milestones = new List<EventMilestone>();

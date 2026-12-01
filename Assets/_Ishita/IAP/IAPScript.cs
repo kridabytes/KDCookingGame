@@ -269,7 +269,7 @@ public class IAPScript : MonoBehaviour
         }
 
         if (GoogleLogin.instance != null)
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
     }
 
     private void DeliverPendingPurchases()

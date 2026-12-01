@@ -39,6 +39,7 @@ public class KeyCollectFx : MonoBehaviour
 
     private static bool running;
     private static int runningShown;
+    private static bool landed;   // the flying key has dropped into the chest
 
     // ------------------------------------------------------------------ public API
 
@@ -53,6 +54,19 @@ public class KeyCollectFx : MonoBehaviour
             if (HasPending) return PlayerPrefs.GetInt(PrefBefore, UiManager.TotalKey);
             return UiManager.TotalKey;
         }
+    }
+
+    /// <summary>
+    /// Keys won in <paramref name="truck"/>'s levels that have not flown into its chest yet
+    /// (the chest keeps showing the old number until the key lands).
+    /// </summary>
+    public static int PendingKeysIn(int truck)
+    {
+        if (!HasPending || landed)
+            return 0;
+        return TruckKeys.TruckOfButton(PlayerPrefs.GetInt(PrefBtn, -1)) == truck
+            ? PlayerPrefs.GetInt(PrefAmount, 0)
+            : 0;
     }
 
     /// <summary>True while a key is flying (locks must not unlock yet).</summary>
@@ -86,6 +100,7 @@ public class KeyCollectFx : MonoBehaviour
             return;
 
         running = true;
+        landed = false;
         runningShown = PlayerPrefs.GetInt(PrefBefore, UiManager.TotalKey);
         var runner = new GameObject("KeyCollectFx").AddComponent<KeyCollectFx>();
         runner.StartCoroutine(runner.Run(btn, PlayerPrefs.GetInt(PrefAmount, 0)));
@@ -267,8 +282,9 @@ public class KeyCollectFx : MonoBehaviour
         if (AudioManager.Instance != null)
             AudioManager.Instance.MakeVibrate(VibrationType.Low);
 
+        landed = true;
         lockBtn.PlayKeyHit();
-        lockBtn.ShowKeyCount(runningShown, true);
+        lockBtn.ShowKeyCount(true);
         PlusText(target, added);
     }
 
@@ -320,6 +336,7 @@ public class KeyCollectFx : MonoBehaviour
         PlayerPrefs.SetInt(PrefAmount, 0);
         PlayerPrefs.Save();
         running = false;
+        landed = false;
         GiveScrollBack();
 
         // Locks that now have enough keys start their unlock animation.
@@ -333,6 +350,7 @@ public class KeyCollectFx : MonoBehaviour
     {
         // Popup closed / scene reloaded mid-animation: the key is shown again next time.
         running = false;
+        landed = false;
         GiveScrollBack();
     }
 

@@ -153,7 +153,7 @@ namespace MultiTechStudio.Cooking2D
         public static void DiamondAdder(int valueToAdd)
         {
             AddDiamonds(valueToAdd);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
         }
         public static void DiamondReducer(int valueToRed)
         {
@@ -289,7 +289,7 @@ namespace MultiTechStudio.Cooking2D
                 UiManager.Instance.allCanvas.persistent.energyFillBar.fillAmount =
                     (float)UiManager.TotalEnergy / GameManager.instance.energyManager.maxEnergy;
             }
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
         }
         public static void EnergyReducer(int valueToRed)
@@ -316,7 +316,7 @@ namespace MultiTechStudio.Cooking2D
         {
             AddCoins(valueToAdd);
             EventManager.NotifyCoinsEarned(valueToAdd);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
         }
 

@@ -46,14 +46,15 @@ public static class EventRewardGiver
     // - coins / diamonds: the game's own coin animation (the top bar comes in front of the popup)
     // - key / energy: the icon flies from the gift to its counter
     // - boosters: the icon flies from the gift to the home Play button
-    public static void GiveWithAnimation(EventReward reward, Sprite icon, RectTransform from, float duration)
+    // delay = wait before the icon appears (several rewards of one gift fly one after another).
+    public static void GiveWithAnimation(EventReward reward, Sprite icon, RectTransform from, float delay = 0f)
     {
         bool hasOwnAnimation = reward.type == EventRewardType.Coins || reward.type == EventRewardType.Diamonds;
         if (!hasOwnAnimation)
         {
             Transform target = GetFlyTarget(reward.type);
             if (target != null)
-                RewardFly.Play(icon, from, target, duration);
+                RewardFly.PlayBig(icon, from, target, delay); // pops up big, then shrinks into the target
         }
 
         Give(reward);

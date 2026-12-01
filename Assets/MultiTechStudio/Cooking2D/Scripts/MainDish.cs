@@ -739,6 +739,29 @@ namespace MultiTechStudio.Cooking2D
 
         }
 
+        /// <summary>
+        /// True when tapping this plate now would serve a waiting customer
+        /// (meat plates and cupcake plates; used by the gameplay hints).
+        /// </summary>
+        public bool CanServeNow()
+        {
+            if (levelController == null)
+                levelController = LevelController.instance;
+            if (levelController == null || !gameObject.activeInHierarchy || IsFoodLanding())
+                return false;
+
+            switch (objectType)
+            {
+                case ObjectType.CupcakePlate:
+                    return HaveCupcake() && !IsCupcakeLanding() && levelController.IsOrderWaiting(ObjectType.CapCake, this, 0);
+                case ObjectType.MainDish1:
+                    return HaveThisObject(ObjectType.CoockedBase1) && levelController.IsOrderWaiting(ObjectType.CoockedBase1, this, GetTotalToppings());
+                case ObjectType.MainDish2:
+                    return HaveThisObject(ObjectType.CoockedBase2) && levelController.IsOrderWaiting(ObjectType.CoockedBase2, this, GetTotalToppings());
+            }
+            return false;
+        }
+
         private bool HaveThisObject(ObjectType _objectType)
         {
             for (int i = 0; i < dishObjects.Count; i++)

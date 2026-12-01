@@ -14,15 +14,49 @@ namespace MultiTechStudio.Cooking2D
 
         private void OnEnable()
         {
+            // Confetti first: before, an error further down stopped it from ever playing.
+            PlayCelebration();
+
             if (countAdding)
             {
                 countAdding.text = finalCoins.ToString();
-                UiManager.Instance.IncrementLevel(LevelManager.LevelDisplay);
+                // The level reward (coins / key) may be given now: the win screen really showed.
+                TargetManager.ConfirmLevelWon();
+                try
+                {
+                    // Saves the level and tells the event (its "+points" line on this screen).
+                    UiManager.Instance.IncrementLevel(LevelManager.LevelDisplay);
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogException(e);
+                }
             }
 
             AudioManager.Instance.PlayTrivialSounds(AudioManager.Instance.lvlComplete);
+        }
 
-            celebrationParticle.Play();
+        /// <summary>
+        /// The confetti sat at the same depth as the UI camera (z = 0), closer than its near clip
+        /// plane, so the camera never drew it. Put it just in front of this screen, then play it.
+        /// </summary>
+        private void PlayCelebration()
+        {
+            if (celebrationParticle == null)
+                return;
+
+            Camera cam = thisCanvas != null ? thisCanvas.worldCamera : null;
+            if (cam != null)
+            {
+                Transform fx = celebrationParticle.transform;
+                Vector3 local = cam.transform.InverseTransformPoint(fx.position);
+                local.z = Mathf.Max(cam.nearClipPlane + 0.5f, thisCanvas.planeDistance - 1f);
+                fx.position = cam.transform.TransformPoint(local);
+            }
+
+            celebrationParticle.gameObject.SetActive(true);
+            celebrationParticle.Clear(true);
+            celebrationParticle.Play(true);
         }
 
         /* public void MoveToNextLevel()

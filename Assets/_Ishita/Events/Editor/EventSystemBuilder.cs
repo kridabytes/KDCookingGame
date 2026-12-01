@@ -141,7 +141,7 @@ public static class EventSystemBuilder
         config.pointName = "Strawberries";
         config.pointNameKey = "event_strawberry_points";
         config.minPlayerLevel = 3;
-        config.tintColor = new Color(1f, 0.88f, 0.9f, 1f);
+       
 
         config.milestones = new List<EventMilestone>
         {

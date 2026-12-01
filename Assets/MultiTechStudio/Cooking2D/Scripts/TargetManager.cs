@@ -52,9 +52,41 @@ namespace MultiTechStudio.Cooking2D
         /// </summary>
         void Start()
         {
+            if (PlayerPrefs.GetInt(giveReward, 0) <= 0)
+                return;
 
-            if (PlayerPrefs.GetInt(giveReward, 1) > 0)
-                StartCoroutine(GiveLevelRewardWhenHomeReady());
+            // Only a level whose win screen really showed gives its coins / key. Leaving a
+            // level with Home (or closing the game) must never give anything.
+            if (PlayerPrefs.GetInt(GiveRewardWon, 0) != 1)
+            {
+                ClearLevelReward();
+                return;
+            }
+            StartCoroutine(GiveLevelRewardWhenHomeReady());
+        }
+
+        // Set when the win screen shows (SuccessCanvas), cleared when the reward is given.
+        private const string GiveRewardWon = "GiveRewardWon";
+
+        /// <summary>The win screen is on screen: the saved level reward may be given on Home.</summary>
+        public static void ConfirmLevelWon()
+        {
+            if (PlayerPrefs.GetInt("GiveReward", 0) > 0)
+            {
+                PlayerPrefs.SetInt(GiveRewardWon, 1);
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Forget any saved level reward (nothing is given).</summary>
+        private void ClearLevelReward()
+        {
+            PlayerPrefs.SetInt(giveReward, 0);
+            PlayerPrefs.SetInt(GiveRewardWon, 0);
+            PlayerPrefs.SetInt(giveRewardCoins, 0);
+            PlayerPrefs.SetInt(giveRewardAmount, 0);
+            PlayerPrefs.DeleteKey(giveRewardType);
+            PlayerPrefs.Save();
         }
 
         /// <summary>
@@ -106,6 +138,8 @@ namespace MultiTechStudio.Cooking2D
         {
             if (targetLimit != TargetLimit.Timer)
                 return;
+            if (IceCreamTutorial.IsRunning)
+                return; // the level clock waits for the ice cream tutorial
             orderRemain--;
             if (orderRemain <= 0)
             {
@@ -126,6 +160,8 @@ namespace MultiTechStudio.Cooking2D
             {
                 this.Wait(2, () =>
                 {
+                    if (!UiManager.IsPlaying)
+                        return; // the level was already left / ended
                     SetLevelReward();
                     UiManager.Instance.StateOfGame = GameState.Win;
                 });
@@ -275,7 +311,9 @@ namespace MultiTechStudio.Cooking2D
         private void SetLevelReward()
         {
             PlayerPrefs.SetInt(giveReward, 1);
+            PlayerPrefs.SetInt(GiveRewardWon, 0); // set when the win screen shows
             PlayerPrefs.SetInt(giveRewardCoins, coinEarned);
+            PlayerPrefs.DeleteKey(giveRewardType); // a coin level must not reuse the last key / diamond type
             switch (rewardType)
             {
                 case RewardType.Diamond:
@@ -296,6 +334,11 @@ namespace MultiTechStudio.Cooking2D
         {
             string _giveRewardType = PlayerPrefs.GetString(giveRewardType, null);
             int _giveRewardAmount = PlayerPrefs.GetInt(giveRewardAmount, 0);
+            int _giveRewardCoins = PlayerPrefs.GetInt(giveRewardCoins, 0);
+
+            // Cleared BEFORE giving: if anything below fails, the same reward is never given
+            // again on the next Home.
+            ClearLevelReward();
 
             if (_giveRewardType == giveRewardTypeDiamond)
                 Extensions.DiamondAdder(_giveRewardAmount);
@@ -306,15 +349,38 @@ namespace MultiTechStudio.Cooking2D
                 KeyCollectFx.Play(_keysBefore, _giveRewardAmount); // key flies from the won level to the lock
             }
 
-            Extensions.ScoreAdder(PlayerPrefs.GetInt(giveRewardCoins, 0));
-            GoogleLogin.instance.SavePlayerDataToFirebase();
-
-            PlayerPrefs.SetInt(giveReward, 0);
+            Extensions.ScoreAdder(_giveRewardCoins);
+            if (GoogleLogin.instance != null)
+                GoogleLogin.SaveToCloud();
         }
 
         /// <summary>
         /// Configure target and reward data from the provided level config and update UI.
         /// </summary>
+        /// <summary>
+        /// The Goal panel (target icon, count...) must be drawn above the customers' order
+        /// bubbles. It is found from the target icon it holds.
+        /// </summary>
+        private void DrawGoalUiAboveOrders()
+        {
+            if (gameManager == null || gameManager.targetTypeImg == null)
+                return;
+
+            Transform goalUi = gameManager.targetTypeImg.transform;
+            while (goalUi != null && goalUi.name != "Goal Ui")
+                goalUi = goalUi.parent;
+            if (goalUi == null)
+                return;
+
+            // Order bubbles that would sit under the panel move down (see GoalUiSpace).
+            GoalUiSpace.Register(goalUi as RectTransform);
+
+            if (goalUi.GetComponent<UiSortOrder>() != null)
+                return;
+
+            goalUi.gameObject.AddComponent<UiSortOrder>();
+        }
+
         public void SetData(LevelConfig levelConfig)
         {
             gameManager = GameManager.instance;
@@ -328,6 +394,8 @@ namespace MultiTechStudio.Cooking2D
 
             rewardType = levelConfig.rewardType;
             rewardAmount = levelConfig.rewardAmount;
+
+            DrawGoalUiAboveOrders();
 
             switch (targetType)
             {

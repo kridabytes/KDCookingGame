@@ -454,8 +454,8 @@ public class EventManager : MonoBehaviour
         SaveLocal();
 
         EventMilestone milestone = ActiveEvent.milestones[index];
-        foreach (EventReward reward in milestone.rewards)
-            GiveReward(reward, from);
+        for (int r = 0; r < milestone.rewards.Count; r++)
+            GiveReward(milestone.rewards[r], from, r * 0.35f); // one after another, not on top of each other
 
         SaveAllToCloud();
         EventAnalytics.Log("event_milestone_claimed",
@@ -475,7 +475,7 @@ public class EventManager : MonoBehaviour
         SaveLocal();
 
         EventReward reward = ActiveEvent.tasks[index].reward;
-        GiveReward(reward, from);
+        GiveReward(reward, from, 0f);
 
         SaveAllToCloud();
         EventAnalytics.Log("event_task_claimed",
@@ -485,10 +485,10 @@ public class EventManager : MonoBehaviour
         return true;
     }
 
-    private void GiveReward(EventReward reward, RectTransform from)
+    private void GiveReward(EventReward reward, RectTransform from, float delay)
     {
         if (from != null)
-            EventRewardGiver.GiveWithAnimation(reward, database.GetIcon(reward.type), from, 0.7f);
+            EventRewardGiver.GiveWithAnimation(reward, database.GetIcon(reward.type), from, delay);
         else
             EventRewardGiver.Give(reward);
     }
@@ -516,7 +516,7 @@ public class EventManager : MonoBehaviour
     {
         EventCloud.SaveProgress(Progress);
         if (GoogleLogin.instance != null && EventCloud.UserId != null)
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
     }
 
     #endregion
@@ -616,7 +616,7 @@ public class EventManager : MonoBehaviour
         SaveLocal(progress);
         EventCloud.SaveProgress(progress);
         if (GoogleLogin.instance != null && EventCloud.UserId != null)
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
         PlayerPrefs.SetString(LastJoinedKey, "");
         PlayerPrefs.Save();

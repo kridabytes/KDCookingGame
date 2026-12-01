@@ -444,6 +444,8 @@ private Sprite GetPlatePizzaSprite()
 
                     if (placed)
                     {
+                        if (TutorialManager.instance != null)
+                            TutorialManager.instance.OnObjectUsed(ObjectType.CapCake, TutorialClickSource.Cooker);
                         isCupcakeMode = false;
 
                         _timer = 0;

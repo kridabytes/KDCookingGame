@@ -194,7 +194,7 @@ public class GoogleMobileAd : MonoBehaviour
         {
             PopupAnimation.Hide(mobileadspanel);
             Extensions.AddCoins(50, DailyBonusUI.Instance.coinAnimation);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadCoinAd();
         });
@@ -274,7 +274,7 @@ public class GoogleMobileAd : MonoBehaviour
         {
             PopupAnimation.Hide(mobileadspanel);
             Extensions.AddDiamonds(1, DailyBonusUI.Instance.diamondAnimation);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadDiamondAd();
         });
@@ -294,7 +294,7 @@ public class GoogleMobileAd : MonoBehaviour
         {
             Debug.Log("Add reward coins: 100");
             Extensions.AddCoins(100);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
 
             LoadCoinAd();
@@ -318,7 +318,7 @@ public class GoogleMobileAd : MonoBehaviour
             PopupAnimation.Hide(adpanel);
 
             Extensions.AddCoins(50, DailyBonusUI.Instance.coinAnimation);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
 
             LoadCoinAd();
@@ -335,7 +335,7 @@ public class GoogleMobileAd : MonoBehaviour
             IAPScript.Instance.CloseIAPPanel();
             PopupAnimation.Hide(adpanel);
             Extensions.AddDiamonds(1, DailyBonusUI.Instance.diamondAnimation);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadDiamondAd();
         });
@@ -395,7 +395,7 @@ public class GoogleMobileAd : MonoBehaviour
         {
             PopupAnimation.Hide(freegiftpanel);
             onRewarded?.Invoke();
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadCoinAd();
         });
@@ -412,7 +412,7 @@ public class GoogleMobileAd : MonoBehaviour
         {
             PopupAnimation.Hide(freegiftpanel);
             Extensions.AddDiamonds(1, DailyBonusUI.Instance.diamondAnimation);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadDiamondAd();
         });
@@ -436,7 +436,7 @@ public class GoogleMobileAd : MonoBehaviour
 
             Debug.Log("Add reward coins: 50");
             Extensions.AddCoins(50, DailyBonusUI.Instance.coinAnimation);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
 
             LoadCoinAd();
@@ -458,7 +458,7 @@ public class GoogleMobileAd : MonoBehaviour
             BoosterManager.instance.UnlockGiveBooster(BoosterType.ComboExtender, 1);
             PopupAnimation.Hide(freegiftpanel);
             achievementUI.PlayRewardFlyAnimation(comboExtenderRewardSprite);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadComboExtenderAd();
         });
@@ -479,7 +479,7 @@ public class GoogleMobileAd : MonoBehaviour
             BoosterManager.instance.UnlockGiveBooster(BoosterType.HelpingHand, 1);
             PopupAnimation.Hide(freegiftpanel);
             achievementUI.PlayRewardFlyAnimation(helpingHandRewardSprite);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadComboExtenderAd();
         });
@@ -500,7 +500,7 @@ public class GoogleMobileAd : MonoBehaviour
             BoosterManager.instance.UnlockGiveBooster(BoosterType.DoubleProfit, 1);
             PopupAnimation.Hide(freegiftpanel);
             achievementUI.PlayRewardFlyAnimation(doubleProfitRewardSprite);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
             LoadComboExtenderAd();
         });

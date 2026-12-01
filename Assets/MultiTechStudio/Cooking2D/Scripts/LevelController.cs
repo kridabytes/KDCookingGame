@@ -122,183 +122,28 @@ namespace MultiTechStudio.Cooking2D
                     frontToBack[i].transform.SetAsLastSibling();
             }
         }
+        /// <summary>
+        /// Pizza tutorial (Level 7): true when the tap is the expected step (and moves the
+        /// tutorial on). All other hints are handled by TutorialManager.OnObjectUsed.
+        /// </summary>
         bool CheckTutorialStep(ObjectType type)
         {
-            var config = levelConfig;
             int step = TutorialManager.instance.step;
-            // ✅ LEVEL 2 TUTORIAL
-            if (config.isLevel2Tutorial)
-            {
-                switch (step)
-                {
-                    case 0:
-                        if (type == ObjectType.PickBase1)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 1:
-                        if (type == ObjectType.Topping1)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 2:
-                        if (type == ObjectType.CoockedBase1)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 3:
-                        if (type == ObjectType.MainDish1)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 4:
-                        if (type == ObjectType.JuiceMachine2)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-                }
-            }
-            // ✅ PIZZA TUTORIAL
-            if (config.isPizzaLevel)
-            {
-                switch (step)
-                {
-                    case 0:
-                        if (type == ObjectType.Pizza)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 1:
-                        if (type == ObjectType.CoockedBase1 || type == ObjectType.Pizza)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-                    case 2:
-                        if (type == ObjectType.onion)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 3:
-                        if (type == ObjectType.Capsicum)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 4:
-                        if (type == ObjectType.Olive)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 5:
-                        if (type == ObjectType.mushroom)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-
-                    case 6:
-                        if (type == ObjectType.Pizza)
-                        {
-                            TutorialManager.instance.NextStep();
-                            return true;
-                        }
-                        return false;
-                }
-            }
-
-            // ✅ NORMAL TUTORIAL (your old code)
+            bool expected;
             switch (step)
             {
-                case 0:
-                    if (type == ObjectType.PickBase1)
-                    {
-                        TutorialManager.instance.NextStep();
-                        return true;
-                    }
-                    return false;
-
-                case 1:
-                    if (type == ObjectType.CoockedBase1)
-                    {
-                        TutorialManager.instance.NextStep();
-                        return true;
-                    }
-                    return false;
-
-                case 2:
-                    if (!config.hasTopping2)
-                    {
-                        TutorialManager.instance.NextStep(); // ⏭ auto skip
-                        return true;
-                    }
-
-                    if (type == ObjectType.Topping2)
-                    {
-                        TutorialManager.instance.NextStep();
-                        return true;
-                    }
-                    return false;
-
-                case 3:
-                    Debug.Log("Expecting Topping3, Got: " + type);
-                    if (!config.hasTopping3)
-                    {
-                        TutorialManager.instance.NextStep(); // ⏭ auto skip
-                        return true;
-                    }
-                    if (type == ObjectType.Topping3)
-                    {
-                        TutorialManager.instance.NextStep();
-                        return true;
-                    }
-
-                    return false;
-                case 4:
-                    if (type == ObjectType.MainDish1)
-                    {
-                        TutorialManager.instance.NextStep();
-                        return true;
-                    }
-                    return false;
-
-                case 5:
-                    if (type == ObjectType.JuiceMachine1)
-                    {
-                        TutorialManager.instance.NextStep();
-                        return true;
-                    }
-                    return false;
+                case 0: expected = type == ObjectType.Pizza; break;
+                case 1: expected = type == ObjectType.CoockedBase1 || type == ObjectType.Pizza; break;
+                case 2: expected = type == ObjectType.onion; break;
+                case 3: expected = type == ObjectType.Capsicum; break;
+                case 4: expected = type == ObjectType.Olive; break;
+                case 5: expected = type == ObjectType.mushroom; break;
+                case 6: expected = type == ObjectType.Pizza; break;
+                default: expected = false; break;
             }
-
-            return false;
+            if (expected)
+                TutorialManager.instance.NextStep();
+            return expected;
         }
         /// <param name="flyFrom">Oven position; if set, the cupcake flies onto the plate.</param>
         public bool TryPlaceCupcakeOnPlate(Transform flyFrom = null)
@@ -424,6 +269,9 @@ namespace MultiTechStudio.Cooking2D
         {
             if (!isLevelSet || !UiManager.IsPlaying)
                 return;
+            // Ice cream tutorial: everything waits until the player has sent the ice cream.
+            if (IceCreamTutorial.IsRunning)
+                return;
 
 
             if (isHelpingHandBooster)
@@ -486,7 +334,9 @@ namespace MultiTechStudio.Cooking2D
                 endPoint = waypoints[0];
                 _botMain.fromRight = false;
             }
-            waitPoint = waitPoints[Random.Range(0, waitPoints.Count - 1)];
+            waitPoint = IceCreamTutorial.IsArmed
+                ? waitPoints[(waitPoints.Count - 1) / 2]   // ice cream tutorial: middle of the counter
+                : waitPoints[Random.Range(0, waitPoints.Count - 1)];
             waitPoints.Remove(waitPoint);
             _botMain.startPoint = startPoint;
             _botMain.endPoint = endPoint;
@@ -496,6 +346,8 @@ namespace MultiTechStudio.Cooking2D
             _botMain.enabled = true;
             allOrders[curOrderNo].botMain = _botMain;
             allOrders[curOrderNo].orderStatus = OrderStatus.Assigned;
+
+            IceCreamTutorial.TryTakeCustomer(_botMain);
 
         }
 
@@ -1460,10 +1312,12 @@ namespace MultiTechStudio.Cooking2D
 
         public bool ObjectClicked(ObjectType _objectType, Transform _clickedTrans)
         {
-            if (levelConfig.isTutorialLevel && TutorialManager.instance.isTutorialRunning)
+            if (TutorialManager.instance != null)
             {
-                if (!CheckTutorialStep(_objectType))
+                if (TutorialManager.instance.IsPizzaTutorialRunning && !CheckTutorialStep(_objectType))
                     return false;
+                // A hinted item that was used is learned and its hint goes away.
+                TutorialManager.instance.OnObjectUsed(_objectType);
             }
             bool _yesNo = false;
             // Debug.Log(_objectType + " Clicked");
@@ -1654,6 +1508,14 @@ namespace MultiTechStudio.Cooking2D
             return _yesNo;
         }
 
+        /// <summary>True when some plate (either row) can take this item now.</summary>
+        public bool CanPlaceOnAnyDish(ObjectType _objectType)
+        {
+            if (allMainDishes == null || allMainDishes2 == null)
+                return false;
+            return CheckMainDishFor(_objectType) || CheckMainDish2For(_objectType);
+        }
+
         private bool CheckMainDishFor(ObjectType _objectType)
         {
             for (int i = 0; i < allMainDishes.Count; i++)
@@ -1792,10 +1654,10 @@ namespace MultiTechStudio.Cooking2D
         public void SetLevel(LevelConfig _levelConfig)
         {
             levelConfig = _levelConfig;
-            if (_levelConfig.isTutorialLevel)
-            {
+            IceCreamTutorial.PrepareForLevel();
+            // Every level: new items get a one-time hint (Level 7 runs the pizza tutorial).
+            if (TutorialManager.instance != null)
                 TutorialManager.instance.StartTutorial();
-            }
             GameManager.instance.upgradeManager.SetData(_levelConfig);
             //  GameManager.instance.upgradeManager.SetAllUnlock(_levelConfig); // for Test Ishita
             targetManager = GameManager.instance.targetManager;

@@ -155,6 +155,13 @@ namespace MultiTechStudio.Cooking2D
         public GameObject level3unlockImage;
         public GameObject level4unlockImage;
         public GameObject level2Upgread;
+        [Tooltip("Locked truck pictures: hidden once that truck is unlocked (optional).")]
+        public GameObject level2LockImage;
+        public GameObject level3LockImage;
+        public GameObject level4LockImage;
+
+        [Header("Unlock Fx (chest opens / new truck)")]
+        public UnlockFxAssets unlockFx = new UnlockFxAssets();
 
         public AudioSource bgaudio;
 
@@ -201,77 +208,261 @@ namespace MultiTechStudio.Cooking2D
         {
             SceneManager.LoadScene(0);
         }
-        public void LevelView()
-        {
-            level1open.SetActive(true);
-            AudioManager.Instance.MakeVibrate(VibrationType.Low);
+        public void LevelView() { OpenTruckPopup(0); }
+        public void LevelViewClose() { CloseTruckPopup(0); }
+        public void Level2View() { OpenTruckPopup(1); }
+        public void Level2viewClose() { CloseTruckPopup(1); }
+        public void Level3view() { OpenTruckPopup(2); }
+        public void Level3viewClose() { CloseTruckPopup(2); }
+        public void Level4view() { OpenTruckPopup(3); }
+        public void Level4viewClose() { CloseTruckPopup(3); }
 
-        }
-        public void LevelViewClose()
+        private void OpenTruckPopup(int truck)
         {
-            level1open.SetActive(false);
-            AudioManager.Instance.MakeVibrate(VibrationType.Low);
+            // A locked truck can't be opened: only after it is unlocked and its unlock animation played.
+            if (!TruckKeys.IsUnlocked(truck) || !TruckKeys.AnimShown(truck))
+                return;
 
+            // Only one truck's levels at a time: close the one that was open before.
+            GameObject[] popups = TruckKeys.Popups();
+            for (int i = 0; i < popups.Length; i++)
+                SetActiveSafe(popups[i], i == truck);
+            AudioManager.Instance.MakeVibrate(VibrationType.Low);
+            LevelButtonMain.RefreshAll();   // chest counts are fresh every time
         }
-        public void Level2View()
+
+        private void CloseTruckPopup(int truck)
         {
-            level2open.SetActive(true);
+            GameObject p = TruckKeys.Popups()[truck];
+            if (p != null)
+                p.SetActive(false);
             AudioManager.Instance.MakeVibrate(VibrationType.Low);
-
+            UpdateLevelUnlockImages();      // a truck opened from the chest animates now
         }
-        public void Level2viewClose()
+
+        /// <summary>Opens the levels popup of <paramref name="truck"/> (0..3), closing the others.</summary>
+        public void OpenTruckLevels(int truck)
         {
-            level2open.SetActive(false);
-            AudioManager.Instance.MakeVibrate(VibrationType.Low);
-
+            OpenTruckPopup(truck);
         }
-        public void Level3view()
+
+        /// <summary>Closes every truck levels popup (a level was picked, its Level Confirm popup opens).</summary>
+        public void CloseAllTruckLevels()
         {
-            level3open.SetActive(true);
-            AudioManager.Instance.MakeVibrate(VibrationType.Low);
-
+            bool anyOpen = false;
+            foreach (GameObject p in TruckKeys.Popups())
+            {
+                if (p != null && p.activeSelf)
+                {
+                    p.SetActive(false);
+                    anyOpen = true;
+                }
+            }
+            if (anyOpen)
+                UpdateLevelUnlockImages();
         }
-        public void Level3viewClose()
+
+        /// <summary>Closes the levels popup of <paramref name="truck"/> (used after its chest opened).</summary>
+        public void CloseTruckLevels(int truck)
         {
-            level3open.SetActive(false);
-            AudioManager.Instance.MakeVibrate(VibrationType.Low);
-
+            CloseTruckPopup(truck);
         }
-        public void Level4view()
+
+        /// <summary>
+        /// Tapped a locked truck (or Play while the next level is in a locked truck):
+        /// opens the previous truck's levels, scrolls to its chest and shows what is still needed.
+        /// </summary>
+        public void ShowTruckChest(int truck)
         {
-            level4open.SetActive(true);
-            AudioManager.Instance.MakeVibrate(VibrationType.Low);
-
+            if (truck < 0 || truck >= TruckKeys.TruckCount)
+                return;
+            OpenTruckLevels(truck);
+            StartCoroutine(FocusChest(truck));
         }
-        public void Level4viewClose()
+
+        private IEnumerator FocusChest(int truck)
         {
-            level4open.SetActive(false);
-            AudioManager.Instance.MakeVibrate(VibrationType.Low);
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.3f);   // popup open + chest placed
 
+            LevelButtonMain chest = null;
+            foreach (LevelButtonMain b in FindObjectsByType<LevelButtonMain>(FindObjectsSortMode.None))
+                if (b.isActiveAndEnabled && b.LockObj != null && b.LockObj.activeInHierarchy && b.Truck == truck)
+                    chest = b;
+            if (chest == null)
+                yield break;
+
+            RectTransform target = chest.KeyTargetRect;
+            Canvas.ForceUpdateCanvases();
+            yield return ScrollHomeTo(target, 0.6f);
+            chest.PlayKeyHit();
+
+            int need = TruckKeys.NeedFor(truck);
+            int have = TruckKeys.ShownFor(truck);
+            if (need > 0 && have < need)
+            {
+                yield return new WaitForSecondsRealtime(0.4f);
+                KeyUnlockPopup.Open(have, need, target.GetComponentInParent<ScrollRect>());
+            }
         }
+
+        private Coroutine truckUnlockRoutine;
+
+        /// <summary>
+        /// Shows each truck locked / unlocked on Home. Truck 2..4 open when the previous truck's
+        /// chest was opened (see TruckKeys). A truck opened for the first time plays its unlock
+        /// animation once, as soon as Home is visible (levels popups closed).
+        /// </summary>
         public void UpdateLevelUnlockImages()
         {
-            int keys = TotalKey;
+            GameObject[] unlockImgs = { level2unlockImage, level3unlockImage, level4unlockImage };
+            GameObject[] lockImgs = { level2LockImage, level3LockImage, level4LockImage };
+            bool anyNew = false;
 
-            // Default OFF
-            level2unlockImage.SetActive(false);
-            level3unlockImage.SetActive(false);
-            level4unlockImage.SetActive(false);
-
-            if (keys >= 15)
+            for (int i = 0; i < unlockImgs.Length; i++)
             {
-                level2unlockImage.SetActive(true);
-                level2Upgread.SetActive(true);
+                int truck = i + 1;
+                bool open = TruckKeys.IsUnlocked(truck);
+                if (open && !TruckKeys.AnimShown(truck))
+                {
+                    // Stays locked on screen until its unlock animation plays.
+                    anyNew = true;
+                    if (truckUnlockRoutine == null)
+                    {
+                        SetActiveSafe(unlockImgs[i], false);
+                        SetActiveSafe(lockImgs[i], true);
+                    }
+                    continue;
+                }
+                SetActiveSafe(unlockImgs[i], open);
+                SetActiveSafe(lockImgs[i], !open);
             }
 
-            if (keys >= 30)
+            if (TruckKeys.IsUnlocked(1))
+                SetActiveSafe(level2Upgread, true);
+
+            if (anyNew && truckUnlockRoutine == null)
+                truckUnlockRoutine = StartCoroutine(PlayTruckUnlocks());
+        }
+
+        private static void SetActiveSafe(GameObject go, bool on)
+        {
+            if (go != null && go.activeSelf != on)
+                go.SetActive(on);
+        }
+
+        /// <summary>True when the trucks on Home are visible and nothing else is animating.</summary>
+        private bool CanShowTruckUnlock()
+        {
+            if (StateOfGame == GameState.Play || KeyCollectFx.IsPlaying)
+                return false;
+            foreach (GameObject p in TruckKeys.Popups())
+                if (p != null && p.activeInHierarchy)
+                    return false;
+            return level2unlockImage != null && level2unlockImage.transform.parent != null
+                   && level2unlockImage.transform.parent.gameObject.activeInHierarchy;
+        }
+
+        private IEnumerator PlayTruckUnlocks()
+        {
+            GameObject[] unlockImgs = { level2unlockImage, level3unlockImage, level4unlockImage };
+            GameObject[] lockImgs = { level2LockImage, level3LockImage, level4LockImage };
+
+            for (int i = 0; i < unlockImgs.Length; i++)
             {
-                level3unlockImage.SetActive(true);
+                int truck = i + 1;
+                if (!TruckKeys.IsUnlocked(truck) || TruckKeys.AnimShown(truck))
+                    continue;
+
+                yield return new WaitUntil(CanShowTruckUnlock);
+                yield return new WaitForSecondsRealtime(0.35f);
+                yield return TruckUnlockAnimation(lockImgs[i], unlockImgs[i]);
+                TruckKeys.SetAnimShown(truck);
+            }
+            truckUnlockRoutine = null;
+        }
+
+        /// <summary>Lock shakes and pops away, then the unlocked truck bounces in.</summary>
+        private IEnumerator TruckUnlockAnimation(GameObject lockImg, GameObject unlockImg)
+        {
+            if (unlockImg == null)
+                yield break;
+            Transform look = lockImg != null ? lockImg.transform : unlockImg.transform;
+            yield return ScrollHomeTo(look as RectTransform, 0.45f);
+
+            // 1. Lock shakes harder and harder, then pops away.
+            if (lockImg != null && lockImg.activeInHierarchy)
+            {
+                Transform lt = lockImg.transform;
+                Vector3 lockScale = lt.localScale;
+                lt.DOKill(true);
+                if (AudioManager.Instance != null)
+                    AudioManager.Instance.MakeVibrate(VibrationType.Low);
+                Sequence shake = DOTween.Sequence().SetUpdate(true).SetLink(lockImg);
+                shake.Append(lt.DOShakeRotation(0.6f, new Vector3(0, 0, 14f), 18, 90, false));
+                shake.Join(lt.DOScale(lockScale * 1.08f, 0.6f).SetEase(Ease.InQuad));
+                shake.Append(lt.DOScale(lockScale * 1.25f, 0.12f).SetEase(Ease.OutQuad));
+                shake.AppendCallback(() => UnlockFx.LockBreak(lt as RectTransform));
+                shake.Append(lt.DOScale(Vector3.zero, 0.18f).SetEase(Ease.InBack));
+                yield return shake.WaitForCompletion();
+                lockImg.SetActive(false);
+                lt.localScale = lockScale;
+                lt.localRotation = Quaternion.identity;
             }
 
-            if (keys >= 55)
+            // 2. Unlocked truck bounces in.
+            Transform ut = unlockImg.transform;
+            Vector3 baseScale = ut.localScale == Vector3.zero ? Vector3.one : ut.localScale;
+            ut.DOKill(true);
+            ut.localScale = Vector3.zero;
+            unlockImg.SetActive(true);
+            UnlockFx.TruckReveal(ut as RectTransform);
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.MakeVibrate(VibrationType.Medium);
+
+            Sequence pop = DOTween.Sequence().SetUpdate(true).SetLink(unlockImg);
+            pop.Append(ut.DOScale(baseScale * 1.15f, 0.35f).SetEase(Ease.OutBack));
+            pop.Append(ut.DOScale(baseScale, 0.15f).SetEase(Ease.OutQuad));
+            pop.Append(ut.DOPunchRotation(new Vector3(0, 0, 8f), 0.5f, 8, 0.6f));
+            for (int k = 0; k < 2; k++)
             {
-                level4unlockImage.SetActive(true);
+                pop.Append(ut.DOScale(baseScale * 1.08f, 0.18f).SetEase(Ease.OutQuad));
+                pop.Append(ut.DOScale(baseScale, 0.2f).SetEase(Ease.InOutSine));
+            }
+            pop.OnKill(() => { if (ut != null) { ut.localScale = baseScale; ut.localRotation = Quaternion.identity; } });
+            yield return pop.WaitForCompletion();
+        }
+
+        /// <summary>Scrolls the Home trucks list so <paramref name="target"/> is in view.</summary>
+        private IEnumerator ScrollHomeTo(RectTransform target, float time)
+        {
+            ScrollRect scroll = target != null ? target.GetComponentInParent<ScrollRect>() : null;
+            if (scroll == null || scroll.content == null)
+                yield break;
+
+            Canvas.ForceUpdateCanvases();
+            RectTransform content = scroll.content;
+            RectTransform view = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+            Vector3 local = content.InverseTransformPoint(target.TransformPoint(target.rect.center));
+            Rect cr = content.rect, vr = view.rect;
+
+            Vector2 from = new Vector2(scroll.horizontalNormalizedPosition, scroll.verticalNormalizedPosition);
+            Vector2 want = from;
+            if (cr.height - vr.height > 0.5f)
+                want.y = 1f - Mathf.Clamp01((cr.yMax - local.y - vr.height * 0.5f) / (cr.height - vr.height));
+            if (cr.width - vr.width > 0.5f)
+                want.x = Mathf.Clamp01((local.x - cr.xMin - vr.width * 0.5f) / (cr.width - vr.width));
+
+            scroll.StopMovement();
+            float t = 0f;
+            while (t < time)
+            {
+                t += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(t / time);
+                float e = -(Mathf.Cos(Mathf.PI * k) - 1f) / 2f;
+                if (scroll.vertical) scroll.verticalNormalizedPosition = Mathf.Lerp(from.y, want.y, e);
+                if (scroll.horizontal) scroll.horizontalNormalizedPosition = Mathf.Lerp(from.x, want.x, e);
+                yield return null;
             }
         }
         public void OpenIceCreemPopup()
@@ -336,7 +527,7 @@ namespace MultiTechStudio.Cooking2D
 
             LevelManager.Instance.LevelComplete();
             PlayerPrefs.SetInt("Tries", 0);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
         }
 
@@ -419,7 +610,7 @@ namespace MultiTechStudio.Cooking2D
             Extensions.ScoreAdder(allCanvas.success.finalCoins);
             SetCoinTextPlayArea(TotalCoins, 0.5f);
             Extensions.PlayRealAnim(allCanvas.playArea.coinAnims);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
 
 
         }
@@ -440,7 +631,7 @@ namespace MultiTechStudio.Cooking2D
             Extensions.ScoreAdder(allCanvas.success.finalCoins);
             SetCoinTextPlayArea(TotalCoins);
             Extensions.PlayRealAnim(allCanvas.playArea.coinAnims);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
         }
 
         /// <summary>

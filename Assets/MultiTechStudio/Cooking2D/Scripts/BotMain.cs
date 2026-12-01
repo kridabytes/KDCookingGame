@@ -55,8 +55,42 @@ namespace MultiTechStudio.Cooking2D
             {
                 uiCanvas.transform.parent.localPosition = new Vector3(-(uiCanvas.transform.parent.localPosition.x), uiCanvas.transform.parent.localPosition.y, uiCanvas.transform.parent.localPosition.z);
             }
+            bubbleRestPos = uiCanvas.transform.localPosition;
             uiCanvas.SetActive(false);
             anim.SetWalkAnim(true, fromRight);
+
+            if (holdForIceCream)
+            {
+                // Ice cream tutorial: already standing at the counter with an almost empty bar.
+                transform.position = waitPoint.position;
+                ChangeStatus(OrderStatus.Waiting);
+                _time = (1f - iceCreamStartFill) * botWaitTime;
+                fillBar.fillAmount = iceCreamStartFill;
+            }
+        }
+
+        // ---- Ice cream tutorial
+        private bool holdForIceCream;     // patience is frozen until the ice cream arrives
+        private float iceCreamStartFill;
+
+        /// <summary>
+        /// This customer is the ice cream tutorial customer: no walking in, the patience bar
+        /// starts at <paramref name="fill"/> and stays there until the player sends an ice cream.
+        /// </summary>
+        public void StartAtCounterForIceCream(float fill)
+        {
+            holdForIceCream = true;
+            iceCreamStartFill = Mathf.Clamp01(fill);
+        }
+
+        private Vector3 bubbleRestPos;
+
+        /// <summary>The order bubble must not be covered by the Goal panel (any screen size).</summary>
+        private System.Collections.IEnumerator KeepBubbleBelowGoal()
+        {
+            GoalUiSpace.KeepBelowGoal(uiCanvas.transform, bubbleRestPos);
+            yield return null; // again once the order pictures are laid out
+            GoalUiSpace.KeepBelowGoal(uiCanvas.transform, bubbleRestPos);
         }
 
         void Update()
@@ -94,6 +128,9 @@ namespace MultiTechStudio.Cooking2D
 
         private void Waiting()
         {
+            if (holdForIceCream)
+                return; // ice cream tutorial: the bar waits for the ice cream
+
             // While a hint is running the customer waits patiently, so the hint can always be finished.
             if (TutorialManager.instance != null && TutorialManager.instance.isTutorialRunning)
             {
@@ -140,6 +177,7 @@ namespace MultiTechStudio.Cooking2D
                         if (subDish != null)
                             subDish.SetData();
                     }
+                    StartCoroutine(KeepBubbleBelowGoal());
                     orderStatus = _orderStatus;
                     anim.SetIdleAnim();
                     botsound.Play();
@@ -236,6 +274,17 @@ namespace MultiTechStudio.Cooking2D
             // Ignore if this customer is already served or not in waiting state
             if (fillBar == null || !fillBar.gameObject.activeInHierarchy)
                 return;
+
+            if (holdForIceCream)
+            {
+                // Ice cream tutorial: the bar fills up completely, then the game goes on.
+                normalizedBoost = 1f;
+                this.Wait(IceCreamFillTime + 0.4f, () =>
+                {
+                    holdForIceCream = false;
+                    IceCreamTutorial.OnCustomerFilled(this);
+                });
+            }
 
             // Current normalized fill (0–1) from the UI
             float currentNormalized = fillBar.fillAmount;

@@ -152,6 +152,14 @@ namespace MultiTechStudio.Cooking2D
 
             LevelButton btn = allLevelButtons[levelBtnIndex];
 
+            // Next level is in a truck that is still locked: show the chest that opens it instead.
+            int truck = TruckKeys.TruckOfButton(levelBtnIndex);
+            if (truck > 0 && !TruckKeys.IsUnlocked(truck))
+            {
+                UiManager.Instance.ShowTruckChest(truck - 1);
+                return;
+            }
+
             // Set LevelIndex properly (IMPORTANT)
             LevelIndex = currentLevelIndex;
 
@@ -159,6 +167,7 @@ namespace MultiTechStudio.Cooking2D
             GameManager.instance.boosterManager.SetBoosterUi();
             SetLevelUi(btn, levelBtnIndex);
             levelNoTxt.text = allLevelConfigs[LevelIndex].name;
+            UiManager.Instance.CloseAllTruckLevels();   // the truck levels popup closes, only Level Confirm stays
             PopupAnimation.Show(levelConfirmUi);
         }
         private void SetLevelBtns()
@@ -233,6 +242,7 @@ namespace MultiTechStudio.Cooking2D
             GameManager.instance.boosterManager.SetBoosterUi();
             SetLevelUi(_levelButton, _levelBtnIndex);
             levelNoTxt.text = allLevelConfigs[LevelIndex].name;
+            UiManager.Instance.CloseAllTruckLevels();   // the truck levels popup closes, only Level Confirm stays
             PopupAnimation.Show(levelConfirmUi);
         }
 
@@ -243,7 +253,17 @@ namespace MultiTechStudio.Cooking2D
         {
             AudioManager.Instance.MakeVibrate(VibrationType.Low);
 
-            GameManager.instance.upgradeManager.BtnOpenUpgradeUi(GetCurLevelUpgradeNo());
+            GameManager.instance.upgradeManager.BtnOpenUpgradeUi(UpgradeNoOfLevel(LevelIndex));
+        }
+
+        /// <summary>
+        /// Upgrade screen of the truck the level belongs to:
+        /// truck 1 -> 0 (Level 1 upgrades), truck 2 / 3 / 4 -> 1 (shared Level 2 upgrades).
+        /// </summary>
+        public int UpgradeNoOfLevel(int levelIndex)
+        {
+            int truck = TruckKeys.TruckOfButton(levelIndex / 3);
+            return truck <= 0 ? 0 : 1;
         }
         public void Vibrateforlevelui()
         {
@@ -296,6 +316,7 @@ namespace MultiTechStudio.Cooking2D
             GameManager.instance.upgradeManager.SetAllUnlock(curLevelConfig);
             UiManager.Instance.allCanvas.loading.gameObject.SetActive(false);
             SetBeforePlay();
+            UpgradeShine.PlayForLevel(ThisLevel, GameManager.instance.upgradeManager.levelName);
         }
 
         /// <summary>
@@ -305,7 +326,7 @@ namespace MultiTechStudio.Cooking2D
         {
             
             PlayerPrefs.SetInt(allLevelConfigs[LevelIndex].name, 1);
-            GoogleLogin.instance.SavePlayerDataToFirebase();
+            GoogleLogin.SaveToCloud();
             Debug.Log("LevelComlete");
             DailyTaskCollector.instance.OnLevelCompleted();
             AchievementsCollector.instance.OnLevelCompleted();
@@ -319,13 +340,18 @@ namespace MultiTechStudio.Cooking2D
             LevelIndex = LevelIndex + 1;
             LevelDisplay = LevelDisplay + 1;
 
-            GoogleLogin.instance.SavePlayerDataToFirebase();
-
             Debug.Log("LevelComlete");
 
-            DailyTaskCollector.instance.OnLevelCompleted();
-            AchievementsCollector.instance.OnLevelCompleted();
+            // The event first: it shows its "+points" line on the win screen. Before, an error
+            // in one of the calls below stopped it, so the event line never appeared.
             EventManager.NotifyLevelFinished(true);
+
+            if (DailyTaskCollector.instance != null)
+                DailyTaskCollector.instance.OnLevelCompleted();
+            if (AchievementsCollector.instance != null)
+                AchievementsCollector.instance.OnLevelCompleted();
+            if (GoogleLogin.instance != null)
+                GoogleLogin.SaveToCloud();
         }
 
         private void SetLevelUi(LevelButton _levelButton, int _levelBtnIndex)

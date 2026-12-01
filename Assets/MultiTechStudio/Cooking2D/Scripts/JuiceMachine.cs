@@ -295,6 +295,9 @@ namespace MultiTechStudio.Cooking2D
         /// The glass the hint hand should tap: a ready glass, or else the glass that is
         /// being filled. Null when no glass is shown.
         /// </summary>
+        /// <summary>At least one full glass is ready to serve.</summary>
+        public bool HasReadyGlass => curGlasses > 0;
+
         public Transform GetHintGlass()
         {
             if (allGlassImg != null)

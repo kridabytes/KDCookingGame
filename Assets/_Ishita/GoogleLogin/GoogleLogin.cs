@@ -48,6 +48,17 @@ public class GoogleLogin : MonoBehaviour
     public static GoogleLogin instance;
     public static bool FirebaseReady = false;
 
+    /// <summary>
+    /// Saves the player's data to the cloud when the login is set up. Safe to call any time:
+    /// if the login object is missing or switched off, nothing happens (before, that threw an
+    /// error and stopped upgrades / level rewards half way).
+    /// </summary>
+    public static void SaveToCloud()
+    {
+        if (instance != null)
+            instance.SavePlayerDataToFirebase();
+    }
+
     private void Awake()
     {
         instance = this;

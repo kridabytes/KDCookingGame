@@ -22,6 +22,9 @@ namespace MultiTechStudio.Cooking2D
         [Tooltip("Optional: picture to fly instead of the prefab's picture.")]
         [SerializeField] private Sprite flyingSprite;
 
+        /// <summary>The ice cream button (the ice cream tutorial points at it).</summary>
+        public Button Button => iceCreamButton;
+
         private bool subscribed;
         private Coroutine bindRoutine;
 
@@ -99,6 +102,8 @@ namespace MultiTechStudio.Cooking2D
             // Button squish so the tap feels responsive.
             buttonTransform.DOKill(true);
             buttonTransform.DOPunchScale(new Vector3(-0.15f, -0.15f, 0f), 0.25f, 8, 0.7f).SetLink(gameObject);
+
+            IceCreamTutorial.OnIceCreamSent();
 
             Sprite sprite = GetFlyingSprite();
             if (FlyingIceCreamAnimation.Launch(sprite, buttonTransform, targetBot) == null)

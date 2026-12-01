@@ -166,6 +166,8 @@ namespace MultiTechStudio.Cooking2D
                     levelController.cupcakeCooker.state == CookerState.ReadyToCook)
                 {
                     levelController.cupcakeCooker.StartCupcakeCooking(transform);
+                    if (TutorialManager.instance != null)
+                        TutorialManager.instance.OnObjectUsed(ObjectType.CapCake, TutorialClickSource.Tray);
                 }
 
                 return;

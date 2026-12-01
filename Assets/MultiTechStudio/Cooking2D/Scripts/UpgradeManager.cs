@@ -108,8 +108,9 @@ namespace MultiTechStudio.Cooking2D
             {
                 Extensions.ScoreReducer(allUpgradeData[selectedUpgrade].price);
                 allUpgradeData[selectedUpgrade].level++;
+                UpgradeShine.Remember(levelName, allUpgradeData[selectedUpgrade].objectType, allUpgradeData[selectedUpgrade].isMaking); // shines in the next level
                 PlayerPrefs.SetInt(levelName + allUpgradeData[selectedUpgrade].objectType.ToString() + allUpgradeData[selectedUpgrade].isMaking + "Level", allUpgradeData[selectedUpgrade].level);
-               GoogleLogin.instance.SavePlayerDataToFirebase();//ForTest 
+               GoogleLogin.SaveToCloud();//ForTest 
             }
             SetAllAmount();
             //   SetEffectOnLevel(unlockLevelConfig); // for test Ishita
@@ -533,7 +534,8 @@ namespace MultiTechStudio.Cooking2D
           }*/
         private void SetUpgradeData() //Ishita Change karyu level 2 upgread data level3 ma pan add karya.
         {
-            levelImages = LevelManager.Instance.AllLevelImages[upgradeLevelNo];
+            LevelImages[] images = LevelManager.Instance.AllLevelImages;
+            levelImages = images[Mathf.Clamp(upgradeLevelNo, 0, images.Length - 1)];
             foreach (UpgradeData upgradeData in level1UpgradeData)
             {
                 upgradeData.upgradeBtn.gameObject.SetActive(false);
@@ -542,29 +544,16 @@ namespace MultiTechStudio.Cooking2D
             {
                 upgradeData.upgradeBtn.gameObject.SetActive(false);
             }
-            if (upgradeLevelNo == 1 || upgradeLevelNo == 2)
-            {
-                levelName = "Level2Shared"; // SAME KEY
-            }
-            else if (upgradeLevelNo == 0)
+            // Truck 1 has its own upgrades; trucks 2, 3 and 4 share the Level 2 upgrades.
+            if (upgradeLevelNo <= 0)
             {
                 levelName = "Level1";
+                allUpgradeData = level1UpgradeData;
             }
             else
             {
-                levelName = levelImages.name;
-            }
-
-            switch (upgradeLevelNo)
-            {
-                case 0:
-                    allUpgradeData = level1UpgradeData;
-                    break;
-
-                case 1:
-                case 2: // ✅ both share same
-                    allUpgradeData = level2UpgradeData;
-                    break;
+                levelName = "Level2Shared"; // SAME KEY
+                allUpgradeData = level2UpgradeData;
             }
 
             SetAllAmount();
