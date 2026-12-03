@@ -70,7 +70,12 @@ public class KeyUnlockPopup : MonoBehaviour
             Debug.LogWarning("[KeyUnlockPopup] Not in the scene. Run Tools > Key Unlock > Build Popup.");
             return;
         }
-        Instance.findTruck = from != null ? TruckKeys.TruckOf(from.transform) : -1;
+        // The levels list (its ScrollRect) always sits in Levels01, also when it shows truck 2..4,
+        // so ask the popup which truck it shows; else Find always went to truck 1's levels.
+        TruckLevelsPopup shared = TruckLevelsPopup.Get();
+        int shownTruck = shared != null ? shared.ShownTruck : -1;
+        Instance.findTruck = shownTruck >= 0 ? shownTruck
+                           : from != null ? TruckKeys.TruckOf(from.transform) : -1;
         Instance.Show(have, need, from);
     }
 
@@ -240,6 +245,15 @@ public class KeyUnlockPopup : MonoBehaviour
         UiManager ui = UiManager.Instance;
         if (ui == null)
             return null;
+
+        // One popup for every truck: open it on the truck of that level.
+        TruckLevelsPopup shared = TruckLevelsPopup.Get();
+        int truck = TruckKeys.TruckOf(t);
+        if (shared != null && truck >= 0)
+        {
+            ui.OpenTruckLevels(truck);
+            return shared.gameObject;
+        }
 
         GameObject[] popups = { ui.level1open, ui.level2open, ui.level3open, ui.level4open };
         GameObject found = null;

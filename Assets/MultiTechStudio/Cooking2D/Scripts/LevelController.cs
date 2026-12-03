@@ -1220,6 +1220,23 @@ namespace MultiTechStudio.Cooking2D
             }
         }
 
+        /// <summary>
+        /// A booster was started in the middle of the level (Pause popup):
+        /// Helping Hand starts serving, and the stoves / juice machines take the new cooking times.
+        /// </summary>
+        public void RefreshBoosters()
+        {
+            if (boosterManager == null)
+                boosterManager = GameManager.instance.boosterManager;
+            isBooster = true;
+            isHelpingHandBooster = boosterManager.IsBoosterOn(BoosterType.HelpingHand);
+
+            foreach (Cooker cooker in FindObjectsByType<Cooker>(FindObjectsSortMode.None))
+                cooker.RefreshBoosterTimes();
+            foreach (JuiceMachine machine in FindObjectsByType<JuiceMachine>(FindObjectsSortMode.None))
+                machine.RefreshBoosterTimes();
+        }
+
         private static void ServeAll(MainDish[] dishes)
         {
             if (dishes == null)

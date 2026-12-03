@@ -51,6 +51,16 @@ public class LevelButtonMain : MonoBehaviour
         Invoke(nameof(CheckUnlocked), 0.2f);
     }
 
+    private void OnDisable()
+    {
+        // Switched off in the middle of the chest animation: give the clicks back.
+        if (opening)
+        {
+            opening = false;
+            InputBlocker.Unblock(this);
+        }
+    }
+
     /// <summary>Refreshes every chest (called when a levels popup opens).</summary>
     public static void RefreshAll()
     {
@@ -339,6 +349,7 @@ public class LevelButtonMain : MonoBehaviour
     private IEnumerator OpenChest(int truck)
     {
         opening = true;
+        InputBlocker.Block(this);   // no taps until the chest animation is over
         TruckKeys.SetUnlocked(truck + 1);
         StopLockIdle();
         SaveLockScale();
@@ -371,6 +382,7 @@ public class LevelButtonMain : MonoBehaviour
         t.localRotation = Quaternion.identity;
         t.localScale = lockBaseScale;
         opening = false;
+        InputBlocker.Unblock(this);
 
         // Back to Home: the new truck plays its unlock animation there.
         if (UiManager.Instance != null)

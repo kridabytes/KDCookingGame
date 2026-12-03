@@ -58,14 +58,43 @@ namespace MultiTechStudio.Cooking2D
             return started;
         }
 
-        private static bool Begin()
+        private static readonly System.Collections.Generic.HashSet<Object> holders = new System.Collections.Generic.HashSet<Object>();
+
+        /// <summary>
+        /// Keeps the bar in front for as long as <paramref name="owner"/> needs it (e.g. a popup
+        /// that shows the player's coins / diamonds), also in the play screen where the bar is
+        /// normally hidden. Rewards given meanwhile still count up on it. Call <see cref="Release"/>.
+        /// </summary>
+        public static bool Hold(Object owner)
+        {
+            if (owner == null)
+                return false;
+            if (active && bar == null)
+                active = false; // scene was reloaded while showing
+            if (!active && !Begin(true))
+                return false;
+            holders.Add(owner);
+            return true;
+        }
+
+        /// <summary>The owner no longer needs the bar: it goes back when nothing else needs it.</summary>
+        public static void Release(Object owner)
+        {
+            holders.Remove(owner);
+            holders.RemoveWhere(o => o == null);
+            if (holders.Count == 0 && (endTimer == null || !endTimer.IsActive()))
+                End();
+        }
+
+        private static bool Begin(bool evenWhenHidden = false)
         {
             PersistentCanvas pc = PersistentCanvas.instance;
             if (pc == null || pc.coinTxt == null)
                 return false;
 
             RectTransform found = FindBar(pc.coinTxt.transform);
-            if (found == null || !found.gameObject.activeInHierarchy)
+            if (found == null || !found.gameObject.activeSelf
+                || (!evenWhenHidden && !found.gameObject.activeInHierarchy))
                 return false;
 
             Canvas overlay = FindPopupOverlay();
@@ -111,8 +140,9 @@ namespace MultiTechStudio.Cooking2D
         private static void End()
         {
             endTimer = null;
-            if (!active)
-                return;
+            holders.RemoveWhere(o => o == null);
+            if (!active || holders.Count > 0)
+                return;   // a popup still shows the bar
             active = false;
 
             if (bar != null)

@@ -163,6 +163,18 @@ namespace MultiTechStudio.Cooking2D
             // Set LevelIndex properly (IMPORTANT)
             LevelIndex = currentLevelIndex;
 
+            // Levels01 is the shared truck popup: open it through its own Open, so the Levels tab
+            // shows "on" and the current level is selected (showing it directly left both untouched).
+            TruckLevelsPopup truckPopup = TruckLevelsPopup.Get();
+            if (truckPopup != null)
+            {
+                int popupTruck = truckPopup.TruckOfItem(btn.transform);
+                UiManager.Instance.OpenTruckLevels(popupTruck >= 0 ? popupTruck : Mathf.Max(0, truck));
+                truckPopup.ShowLevel(btn);
+                LevelIndex = currentLevelIndex;   // Play starts the player's current level
+                return;
+            }
+
             // Open UI
             GameManager.instance.boosterManager.SetBoosterUi();
             SetLevelUi(btn, levelBtnIndex);
@@ -229,21 +241,25 @@ namespace MultiTechStudio.Cooking2D
         /// </summary>
         public void OpenLevelSelectUi(LevelButton _levelButton)
         {
-            int _levelBtnIndex = 0;
-            for (int i = 0; i < allLevelButtons.Length; i++)
-            {
-                if (allLevelButtons[i] == _levelButton)
-                {
-                    _levelBtnIndex = i;
-                    LevelIndex = Mathf.Clamp((i * 3) + _levelButton.levelNoDone, 0, allLevelConfigs.Length - 1);
-                    break;
-                }
-            }
+            int _levelBtnIndex = Mathf.Max(0, System.Array.IndexOf(allLevelButtons, _levelButton));
+            PickLevel(_levelButton);
             GameManager.instance.boosterManager.SetBoosterUi();
             SetLevelUi(_levelButton, _levelBtnIndex);
             levelNoTxt.text = allLevelConfigs[LevelIndex].name;
             UiManager.Instance.CloseAllTruckLevels();   // the truck levels popup closes, only Level Confirm stays
             PopupAnimation.Show(levelConfirmUi);
+        }
+
+        /// <summary>
+        /// Makes <paramref name="_levelButton"/> the level that Play starts (its next level not played yet)
+        /// and returns that level's config.
+        /// </summary>
+        public LevelConfig PickLevel(LevelButton _levelButton)
+        {
+            int i = System.Array.IndexOf(allLevelButtons, _levelButton);
+            if (i >= 0)
+                LevelIndex = Mathf.Clamp((i * 3) + _levelButton.levelNoDone, 0, allLevelConfigs.Length - 1);
+            return allLevelConfigs[Mathf.Clamp(LevelIndex, 0, allLevelConfigs.Length - 1)];
         }
 
         /// <summary>
@@ -303,6 +319,8 @@ namespace MultiTechStudio.Cooking2D
         {
             ThisLevel = AllLevelPrefabs[LevelIndex];
             SetLevelImage();
+            // The truck popup may have shown another truck's upgrades: use this level's truck again.
+            GameManager.instance.upgradeManager.UseUpgradesOfTruck(GetCurLevelUpgradeNo());
             ThisLevel.gameObject.SetActive(true);
 
             //#if UNITY_EDITOR
@@ -456,7 +474,101 @@ namespace MultiTechStudio.Cooking2D
             beforeStartAnim.Play();
             beforeStartUi.SetActive(true);
 
-            this.Wait(2, () => beforeStartUi.SetActive(false));
+            if (beforePlayRoutine != null)
+                StopCoroutine(beforePlayRoutine);
+            beforePlayRoutine = StartCoroutine(SendGoalsToGoalUi());
+        }
+
+        // ------------------------------------------------------------------ Before Play -> Goal Ui
+
+        private const float BeforePlayShowTime = 1.4f;   // the tasks are read first
+        private const float GoalFlyTime = 0.55f;
+        private const float GoalFlyGap = 0.12f;          // one after the other
+        private Coroutine beforePlayRoutine;
+
+        /// <summary>
+        /// The tasks of the Before Play panel (limit, target, "don't ...") each fly up into their own
+        /// place in the Goal Ui at the top of the play screen, then the panel goes away.
+        /// The Goal Ui icons stay hidden until their task lands on them, so each task clearly
+        /// "becomes" its Goal Ui icon.
+        /// </summary>
+        private IEnumerator SendGoalsToGoalUi()
+        {
+            GameManager gm = GameManager.instance;
+            var flights = new (Image from, Image to)[]
+            {
+                (bsTargetLimitImg, gm != null ? gm.targetLimitImg : null),
+                (bsTargetAmountImg, gm != null ? gm.targetTypeImg : null),
+                (bsTargetFailImg, gm != null ? gm.targetFailImg : null),
+            };
+
+            CanvasGroup panelGroup = beforeStartUi.GetComponent<CanvasGroup>();
+            if (panelGroup == null)
+                panelGroup = beforeStartUi.AddComponent<CanvasGroup>();
+            panelGroup.DOKill();
+            panelGroup.alpha = 1f;
+
+            foreach (var f in flights)
+            {
+                if (f.from != null) f.from.enabled = true;
+                SetGoalVisible(f.to, !CanFly(f.from, f.to));   // hidden until its task lands
+            }
+
+            yield return new WaitForSeconds(BeforePlayShowTime);
+
+            int flying = 0;
+            foreach (var f in flights)
+            {
+                if (!CanFly(f.from, f.to))
+                    continue;
+
+                Image from = f.from, to = f.to;
+                // Start at the task's size and shrink to exactly the Goal Ui icon's size.
+                float fromHeight = GameFx.ScreenHeightOf(from.transform, 1f);
+                float toHeight = GameFx.ScreenHeightOf(to.transform, fromHeight);
+                FlyToTarget.Fly(from.sprite, from.transform, to.transform, () =>
+                {
+                    SetGoalVisible(to, true);
+                    FlyToTarget.Plop(to.transform);
+                }, GoalFlyTime, useSourceSize: true, landScale: toHeight / fromHeight);
+                from.enabled = false;   // the task has left the panel
+
+                flying++;
+                yield return new WaitForSeconds(GoalFlyGap);
+            }
+
+            // The rest of the panel fades away while the tasks are in the air.
+            panelGroup.DOFade(0f, 0.3f).SetLink(beforeStartUi);
+            yield return new WaitForSeconds(Mathf.Max(0.3f, GoalFlyTime - GoalFlyGap * (flying - 1)) + 0.05f);
+
+            beforeStartUi.SetActive(false);
+            panelGroup.alpha = 1f;
+            foreach (var f in flights)
+            {
+                if (f.from != null) f.from.enabled = true;   // ready for the next level
+                SetGoalVisible(f.to, true);                  // never leave a goal hidden
+            }
+            beforePlayRoutine = null;
+        }
+
+        private static bool CanFly(Image from, Image to)
+        {
+            return from != null && to != null && from.sprite != null
+                && from.gameObject.activeInHierarchy && to.gameObject.activeInHierarchy;
+        }
+
+        private static void SetGoalVisible(Image goal, bool visible)
+        {
+            if (goal == null)
+                return;
+            CanvasGroup group = goal.GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                if (visible)
+                    return;
+                group = goal.gameObject.AddComponent<CanvasGroup>();
+            }
+            group.alpha = visible ? 1f : 0f;
         }
     }
 }

@@ -223,17 +223,30 @@ namespace MultiTechStudio.Cooking2D
             if (!TruckKeys.IsUnlocked(truck) || !TruckKeys.AnimShown(truck))
                 return;
 
-            // Only one truck's levels at a time: close the one that was open before.
             GameObject[] popups = TruckKeys.Popups();
-            for (int i = 0; i < popups.Length; i++)
-                SetActiveSafe(popups[i], i == truck);
+            TruckLevelsPopup shared = TruckLevelsPopup.Get();
+            if (shared != null)
+            {
+                // One popup for every truck: only its levels and upgrade items change.
+                foreach (GameObject p in popups)
+                    if (p != shared.gameObject)
+                        SetActiveSafe(p, false);
+                shared.Open(truck);
+            }
+            else
+            {
+                // Only one truck's levels at a time: close the one that was open before.
+                for (int i = 0; i < popups.Length; i++)
+                    SetActiveSafe(popups[i], i == truck);
+            }
             AudioManager.Instance.MakeVibrate(VibrationType.Low);
             LevelButtonMain.RefreshAll();   // chest counts are fresh every time
         }
 
         private void CloseTruckPopup(int truck)
         {
-            GameObject p = TruckKeys.Popups()[truck];
+            TruckLevelsPopup shared = TruckLevelsPopup.Get();
+            GameObject p = shared != null ? shared.gameObject : TruckKeys.Popups()[truck];
             if (p != null)
                 p.SetActive(false);
             AudioManager.Instance.MakeVibrate(VibrationType.Low);

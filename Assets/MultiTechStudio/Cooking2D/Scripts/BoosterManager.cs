@@ -60,12 +60,8 @@ namespace MultiTechStudio.Cooking2D
 
         public int GetCount(BoosterType type)
         {
-            for (int i = 0; i < allBoosters.Length; i++)
-            {
-                if (allBoosters[i].booster == type)
-                    return allBoosters[i].count;
-            }
-            return 0;
+            BoosterData data = Find(type);
+            return data != null ? data.count : 0;
         }
 
         private void Start()
@@ -245,35 +241,70 @@ namespace MultiTechStudio.Cooking2D
                 if (!booster.isSelected)
                     continue;
 
-                switch (booster.booster)
-                {
-                    case BoosterType.ComboExtender:
-                        SetComboBooster();
-                        break;
-
-                    case BoosterType.DoubleProfit:
-                        GameManager.instance.targetManager.rewardMul = 2;
-                        break;
-
-                    case BoosterType.SuperCooker:
-                    case BoosterType.HelpingHand:
-                    case BoosterType.InstantCook:
-                        break;
-                }
-
-                booster.count = Mathf.Max(0, booster.count - 1);
-                PlayerPrefs.SetInt(booster.booster + "Count", booster.count);
-                SaveToCloud();
-
-                // The selection is used up; the booster stays active for this level.
-                booster.isSelected = false;
-                booster.isActive = true;
-                booster.playScreenUi.SetActive(true);
-                PlayBoosterIconPop(booster.playScreenUi);
-                OnBoosterUsed();
+                Activate(booster);
             }
             PlayerPrefs.Save();
             return true;
+        }
+
+        /// <summary>
+        /// Starts a booster in the middle of a level (picked in the Pause popup).
+        /// Uses one of the player's boosters. Returns false if it is already running or none is left.
+        /// The level must be told afterwards: <see cref="LevelController.RefreshBoosters"/>.
+        /// </summary>
+        public bool UseBoosterNow(BoosterType type)
+        {
+            BoosterData booster = Find(type);
+            if (booster == null || booster.isActive || booster.count <= 0)
+                return false;
+
+            gameManager = GameManager.instance;
+            Activate(booster);
+            PlayerPrefs.Save();
+            RefreshUiSafe();
+            return true;
+        }
+
+        public BoosterData Find(BoosterType type)
+        {
+            if (allBoosters == null)
+                return null;
+            foreach (BoosterData data in allBoosters)
+                if (data != null && data.booster == type)
+                    return data;
+            return null;
+        }
+
+        /// <summary>Turns the booster's effect on, uses one of them and shows its icon in the play screen.</summary>
+        private void Activate(BoosterData booster)
+        {
+            switch (booster.booster)
+            {
+                case BoosterType.ComboExtender:
+                    SetComboBooster();
+                    break;
+
+                case BoosterType.DoubleProfit:
+                    GameManager.instance.targetManager.rewardMul = 2;
+                    break;
+
+                // These are read by the stoves, juice machines and LevelController.
+                case BoosterType.SuperCooker:
+                case BoosterType.HelpingHand:
+                case BoosterType.InstantCook:
+                    break;
+            }
+
+            booster.count = Mathf.Max(0, booster.count - 1);
+            PlayerPrefs.SetInt(booster.booster + "Count", booster.count);
+            SaveToCloud();
+
+            // The selection is used up; the booster stays active for this level.
+            booster.isSelected = false;
+            booster.isActive = true;
+            booster.playScreenUi.SetActive(true);
+            PlayBoosterIconPop(booster.playScreenUi);
+            OnBoosterUsed();
         }
 
         /// <summary>Small pop so the player sees which boosters are running in this level.</summary>
@@ -349,12 +380,32 @@ namespace MultiTechStudio.Cooking2D
                     if (allBoosters[i].count > 0)
                         SelDesBooster(i);
                     else
-                    {
-                        // TODO: Open Shop UI here if implemented
-                    }
+                        BuyBooster(i);
                     return;
                 }
             }
+        }
+
+        /// <summary>
+        /// "+" on a booster the player has none of: the Not Enough Boost popup sells some.
+        /// When bought, the booster is picked for the level straight away.
+        /// </summary>
+        private void BuyBooster(int _no)
+        {
+            NotEnoughBoosterPopup popup = NotEnoughBoosterPopup.Instance;
+            if (popup == null)
+            {
+                Debug.LogWarning("BoosterManager: no Not Enough Boost popup in the scene. Run Tools > Pause Popup > Build Popups.");
+                return;
+            }
+
+            AudioManager.Instance.MakeVibrate(VibrationType.Low);
+            popup.Open(allBoosters[_no].booster, bought =>
+            {
+                SetBoosterUi();
+                if (allBoosters[_no].count > 0 && !allBoosters[_no].isSelected)
+                    SelDesBooster(_no);
+            });
         }
 
         private void SelDesBooster(int _no)
@@ -377,7 +428,17 @@ namespace MultiTechStudio.Cooking2D
                 allBoosters[i].selBtn.image.sprite = allBoosters[i].isSelected ? allBoosters[i].selSprite : allBoosters[i].deselSprite;
                 allBoosters[i].playScreenUi.SetActive(allBoosters[i].isActive);
 
-                if (allBoosters[i].unlocked)
+                if (allBoosters[i].count <= 0)
+                {
+                    // None left: "+" instead of the count. Tapping it opens Not Enough Boost to buy some.
+                    allBoosters[i].isSelected = false;
+                    allBoosters[i].selBtn.image.sprite = allBoosters[i].deselSprite;
+                    allBoosters[i].selBtn.interactable = true;
+                    allBoosters[i].noTxt.text = "+";
+                    allBoosters[i].noTxt.gameObject.SetActive(true);
+                    allBoosters[i].selImg.SetActive(false);
+                }
+                else if (allBoosters[i].unlocked)
                 {
                     allBoosters[i].selBtn.interactable = true;
                     if (allBoosters[i].isSelected)

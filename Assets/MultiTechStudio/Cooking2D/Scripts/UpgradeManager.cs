@@ -1,6 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,11 +54,13 @@ namespace MultiTechStudio.Cooking2D
         }
         public void BtnOpenUpgradeUi(int _levelNo)
         {
-            if (upgradeLevelNo != _levelNo)
+            if (upgradeLevelNo != _levelNo || allUpgradeData == null)
             {
                 upgradeLevelNo = _levelNo;
                 SetUpgradeData();
             }
+            foreach (UpgradeData upgradedata in allUpgradeData)
+                upgradedata.upgradeBtn.gameObject.SetActive(true);
             SetMainUi();
             UiManager.Instance.noadsbutton.SetActive(false);
             PopupAnimation.Show(upgradeUi);
@@ -73,6 +75,115 @@ namespace MultiTechStudio.Cooking2D
 
 
         }
+
+        // ------------------------------------------------------------------ truck popup: Ingredients / Tools tabs
+
+        /// <summary>Called after an item was bought (the truck popup refreshes its red dots).</summary>
+        public event System.Action Upgraded;
+
+        /// <summary>
+        /// Tools tab: plates, stove, juice / coffee machine and their glasses / cups.
+        /// Everything else (meat, fish, toppings, base...) is in the Ingredients tab.
+        /// </summary>
+        public static bool IsTool(UpgradeData data)
+        {
+            if (data.isMaking)
+                return true;
+            switch (data.objectType)
+            {
+                case ObjectType.PizzaPlate:
+                case ObjectType.CupcakePlate:
+                case ObjectType.JuiceMachine1:
+                case ObjectType.JuiceMachine2:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Unlocked, not at max level yet and the player has the coins for it.</summary>
+        public static bool CanBuy(UpgradeData data)
+        {
+            return data.unlocked && data.level < data.maxLevel && UiManager.TotalCoins >= data.price;
+        }
+
+        /// <summary>Loads the upgrades of <paramref name="truck"/> (0..3): truck 1 has its own, trucks 2-4 share theirs.</summary>
+        public void UseUpgradesOfTruck(int truck)
+        {
+            int no = Mathf.Max(0, truck);
+            if (allUpgradeData == null || upgradeLevelNo != no)
+            {
+                upgradeLevelNo = no;
+                SetUpgradeData();
+            }
+            else
+            {
+                SetAllAmount();
+            }
+        }
+
+        /// <summary>Red dot on a tab: something in it can be upgraded with the coins the player has.</summary>
+        public bool HasItemToBuy(int truck, bool tools)
+        {
+            UseUpgradesOfTruck(truck);
+            foreach (UpgradeData data in allUpgradeData)
+            {
+                if (IsTool(data) == tools && CanBuy(data))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Shows the Ingredients (<paramref name="tools"/> = false) or Tools items of a truck.
+        /// Items the player can buy now do a little bounce, and the first of them is shown in the
+        /// panel beside the list (name, from -> to, price).
+        /// </summary>
+        public void ShowItems(int truck, bool tools)
+        {
+            UseUpgradesOfTruck(truck);
+            SetMainUi();
+
+            int first = -1;
+            int firstToBuy = -1;
+            for (int i = 0; i < allUpgradeData.Length; i++)
+            {
+                UpgradeData data = allUpgradeData[i];
+                bool show = IsTool(data) == tools;
+                data.upgradeBtn.gameObject.SetActive(show);
+                if (!show)
+                    continue;
+
+                if (first < 0 && data.unlocked)
+                    first = i;   // the side panel never opens on a locked item
+                if (CanBuy(data))
+                {
+                    if (firstToBuy < 0)
+                        firstToBuy = i;
+                    Bounce(data.upgradeBtn.transform, 3);
+                }
+            }
+
+            selectedUpgrade = firstToBuy >= 0 ? firstToBuy : first;
+            subUpgradeUi.SetActive(selectedUpgrade >= 0);
+            if (selectedUpgrade >= 0)
+                SetSubUi();
+        }
+
+        /// <summary>A few soft bounces, then it stops ("you can upgrade me").</summary>
+        private static void Bounce(Transform item, int times)
+        {
+            item.DOKill(true);
+            item.localScale = Vector3.one;
+            DOTween.Sequence()
+                .Append(item.DOPunchScale(Vector3.one * 0.1f, 0.45f, 6, 0.6f))
+                .AppendInterval(0.35f)
+                .SetLoops(times)
+                .SetTarget(item)
+                .SetLink(item.gameObject)
+                .OnKill(() => { if (item != null) item.localScale = Vector3.one; });
+        }
+
         public void BtnOpenSubUpgradeUi(Button _button)
         {
             for (int i = 0; i < allUpgradeData.Length; i++)
@@ -83,7 +194,11 @@ namespace MultiTechStudio.Cooking2D
                     AudioManager.Instance.MakeVibrate(VibrationType.Low);
 
                     SetSubUi();
-                    PopupAnimation.Show(subUpgradeUi);
+                    // The panel sits beside the items: it stays open and just shows the new item.
+                    if (!subUpgradeUi.activeSelf)
+                        PopupAnimation.Show(subUpgradeUi);
+                    else
+                        subUpgradeUi.transform.DOPunchScale(Vector3.one * 0.04f, 0.25f, 4, 0.5f).SetLink(subUpgradeUi);
                     break;
                 }
             }
@@ -93,30 +208,28 @@ namespace MultiTechStudio.Cooking2D
         {
             AudioManager.Instance.MakeVibrate(VibrationType.Low);
 
-            if (allUpgradeData[selectedUpgrade].level >= allUpgradeData[selectedUpgrade].maxLevel)
-            {
-                PopupAnimation.Hide(subUpgradeUi);
-                return;
-            }
+            UpgradeData data = allUpgradeData[selectedUpgrade];
+            if (!data.unlocked || data.level >= data.maxLevel)
+                return;   // still locked, or already MAX
             // Not enough coins (having exactly the price is enough).
-            if (UiManager.TotalCoins < allUpgradeData[selectedUpgrade].price)
+            if (UiManager.TotalCoins < data.price)
             {
                 IAPScript.Instance.CoinIAPClick();
                 return;
             }
-            if (UiManager.TotalCoins >= allUpgradeData[selectedUpgrade].price)
-            {
-                Extensions.ScoreReducer(allUpgradeData[selectedUpgrade].price);
-                allUpgradeData[selectedUpgrade].level++;
-                UpgradeShine.Remember(levelName, allUpgradeData[selectedUpgrade].objectType, allUpgradeData[selectedUpgrade].isMaking); // shines in the next level
-                PlayerPrefs.SetInt(levelName + allUpgradeData[selectedUpgrade].objectType.ToString() + allUpgradeData[selectedUpgrade].isMaking + "Level", allUpgradeData[selectedUpgrade].level);
-               GoogleLogin.SaveToCloud();//ForTest 
-            }
+
+            Extensions.ScoreReducer(data.price);
+            data.level++;
+            UpgradeShine.Remember(levelName, data.objectType, data.isMaking); // shines in the next level
+            PlayerPrefs.SetInt(levelName + data.objectType.ToString() + data.isMaking + "Level", data.level);
+            GoogleLogin.SaveToCloud();//ForTest
+
             SetAllAmount();
             //   SetEffectOnLevel(unlockLevelConfig); // for test Ishita
-
             SetMainUi();
-            PopupAnimation.Hide(subUpgradeUi);
+            SetSubUi();
+            Bounce(data.upgradeBtn.transform, 1);
+            Upgraded?.Invoke();
         }
 
         /// <summary>
@@ -284,40 +397,93 @@ namespace MultiTechStudio.Cooking2D
                     _no++;
             }
         }*/
+        /// <summary>
+        /// Every item card: its picture for its level, its stars and its price (or MAX).
+        /// An item stays locked (lock picture, "Locked", can't be tapped) until the player has
+        /// played a level that has it (see SetAllUnlock).
+        /// Which cards are visible is decided by the caller (tabs).
+        /// </summary>
         private void SetMainUi()
         {
             foreach (UpgradeData upgradedata in allUpgradeData)
             {
                 if (upgradedata.priceTxt != null)
                 {
-                    if (upgradedata.level >= upgradedata.maxLevel)
-                    {
-                        GameText.Set(upgradedata.priceTxt, "ui_max", "MAX");
-                    }
-                    else if (!upgradedata.unlocked)
+                    if (!upgradedata.unlocked)
                         GameText.Set(upgradedata.priceTxt, "ui_locked", "Locked");
+                    else if (upgradedata.level >= upgradedata.maxLevel)
+                        GameText.Set(upgradedata.priceTxt, "ui_max", "MAX");
                     else
                         upgradedata.priceTxt.text = upgradedata.price.ToString();
                 }
+
                 if (upgradedata.unlocked)
                 {
-                    upgradedata.objImg.sprite = GetImagePerLevel(upgradedata);
-                  //  upgradedata.upgradeBtn.interactable = true;
-                    upgradedata.upgradeBtn.interactable = upgradedata.level < upgradedata.maxLevel;
-                    upgradedata.upgradeBtn.gameObject.SetActive(true);
+                    Sprite picture = GetImagePerLevel(upgradedata);
+                    if (picture != null)
+                        upgradedata.objImg.sprite = picture;
+                    upgradedata.upgradeBtn.interactable = true;
+                    ShowStars(ItemStars(upgradedata), upgradedata.level);
                 }
                 else
                 {
                     upgradedata.objImg.sprite = lockImg;
                     upgradedata.upgradeBtn.interactable = false;
-                    upgradedata.upgradeBtn.gameObject.SetActive(true);
+                    ShowStars(ItemStars(upgradedata), -1);   // no stars on a locked item
                 }
             }
         }
+
+        private static void ShowStars(GameObject[] starObjs, int level)
+        {
+            if (starObjs == null)
+                return;
+            for (int i = 0; i < starObjs.Length; i++)
+                starObjs[i].SetActive(level >= i);
+        }
+
+        // Stars on each item card: a copy of the stars of the big picture in the side panel.
+        private readonly Dictionary<Image, GameObject[]> itemStars = new Dictionary<Image, GameObject[]>();
+
+        private GameObject[] ItemStars(UpgradeData data)
+        {
+            if (data.objImg == null || stars == null || stars.Length == 0 || stars[0] == null)
+                return null;
+            if (itemStars.TryGetValue(data.objImg, out GameObject[] found))
+                return found;
+
+            Transform template = stars[0].transform.parent;          // "Star BG" in the side panel
+            Transform copy = Instantiate(template, data.objImg.transform, false);
+            copy.name = "Stars";
+            float big = objImg != null ? objImg.rectTransform.rect.height : 0f;
+            float small = data.objImg.rectTransform.rect.height;
+            if (big > 1f && small > 1f)
+                copy.localScale = template.localScale * Mathf.Clamp(small / big, 0.4f, 1.5f);
+
+            GameObject[] made = new GameObject[stars.Length];
+            for (int i = 0; i < stars.Length; i++)
+                made[i] = copy.GetChild(stars[i].transform.GetSiblingIndex()).gameObject;
+            itemStars[data.objImg] = made;
+            return made;
+        }
+
+        /// <summary>Trucks 2-4 have no names typed in: use the same item's name from truck 1.</summary>
+        private string NameOf(UpgradeData data)
+        {
+            if (!string.IsNullOrEmpty(data.upgradeName))
+                return data.upgradeName;
+            foreach (UpgradeData other in level1UpgradeData)
+            {
+                if (other.objectType == data.objectType && other.isMaking == data.isMaking && !string.IsNullOrEmpty(other.upgradeName))
+                    return other.upgradeName;
+            }
+            return data.objectType.ToString();
+        }
+
         private void SetSubUi()
         {
             objImg.sprite = allUpgradeData[selectedUpgrade].objImg.sprite;
-            nameText.text = allUpgradeData[selectedUpgrade].upgradeName;
+            nameText.text = NameOf(allUpgradeData[selectedUpgrade]);
             curAmountTxt.text = allUpgradeData[selectedUpgrade].curAmount.ToString();
             nextAmountTxt.text = allUpgradeData[selectedUpgrade].nextAmount.ToString();
             if (allUpgradeData[selectedUpgrade].cur2Amount > 0)
@@ -330,10 +496,7 @@ namespace MultiTechStudio.Cooking2D
                 cur2AmountTxt.transform.parent.gameObject.SetActive(false);
             priceTxt.text = allUpgradeData[selectedUpgrade].price.ToString();
 
-            for (int i = 0; i < stars.Length; i++)
-            {
-                stars[i].SetActive(allUpgradeData[selectedUpgrade].level >= i);
-            }
+            ShowStars(stars, allUpgradeData[selectedUpgrade].level);
 
             // Max Upgrade
             if (allUpgradeData[selectedUpgrade].level >= allUpgradeData[selectedUpgrade].maxLevel)

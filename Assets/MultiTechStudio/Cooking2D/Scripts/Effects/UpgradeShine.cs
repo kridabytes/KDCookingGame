@@ -89,24 +89,28 @@ namespace MultiTechStudio.Cooking2D
                 {
                     Transform item = items[i];
                     Image glow = glows[i];
-                    Vector2 basePos = default;
-                    float width = 0f;
-                    bool visible = item != null && item.gameObject.activeInHierarchy && TryGetBase(item, out basePos, out width);
+                    Rect picture = default;
+                    bool visible = item != null && item.gameObject.activeInHierarchy && TryGetPictureRect(item, out picture);
                     glow.enabled = visible;
                     if (!visible)
                         continue;
 
-                    glow.rectTransform.position = basePos;
-                    glow.rectTransform.sizeDelta = new Vector2(width * 1.15f, width * 0.32f) * pulse;
+                    // Soft glow right under the picture (on the counter where the item stands).
+                    float width = picture.width;
+                    glow.rectTransform.position = new Vector2(picture.center.x, picture.yMin + picture.height * 0.08f);
+                    glow.rectTransform.sizeDelta = new Vector2(width * 1.1f, width * 0.3f) * pulse;
                     Color c = GlowColor;
                     c.a *= fadeIn * fadeOut;
                     glow.color = c;
 
+                    // Sparkles pop out of the item itself, not below it.
                     if (sparkle)
                     {
                         float s = GameFx.Scale;
-                        Vector2 from = basePos + new Vector2(Random.Range(-0.4f, 0.4f) * width, 0f);
-                        GameFx.Stars(from, 3, Color.white, Gold, 60f * s, 140f * s, 18f * s, 30f * s, 0.7f, 1.0f, gravity: 420f * s);
+                        Vector2 from = new Vector2(
+                            picture.center.x + Random.Range(-0.35f, 0.35f) * picture.width,
+                            picture.yMin + Random.Range(0.25f, 0.75f) * picture.height);
+                        GameFx.Stars(from, 3, Color.white, Gold, 50f * s, 120f * s, 16f * s, 28f * s, 0.6f, 0.9f, gravity: 300f * s);
                     }
                 }
 
@@ -133,22 +137,75 @@ namespace MultiTechStudio.Cooking2D
             return img;
         }
 
-        /// <summary>Bottom-middle of the item on screen and its width, in pixels.</summary>
-        private static bool TryGetBase(Transform item, out Vector2 basePos, out float width)
+        /// <summary>
+        /// Where the item's picture really is on the screen, in pixels.
+        /// The item's box is often much bigger than its picture (tall click area, empty space),
+        /// so the box is not used: the picture that is drawn is.
+        /// </summary>
+        private static bool TryGetPictureRect(Transform item, out Rect screenRect)
         {
-            basePos = default;
-            width = 0f;
-            if (!GameFx.TryGetScreenPoint(item, out Vector2 centre))
+            screenRect = default;
+            Image picture = PictureOf(item);
+            RectTransform rect = picture != null ? picture.rectTransform : item as RectTransform;
+            if (rect == null)
+            {
+                // Not UI: a small box around its point.
+                if (!GameFx.TryGetScreenPoint(item, out Vector2 point))
+                    return false;
+                float size = 120f * GameFx.Scale;
+                screenRect = new Rect(point.x - size * 0.5f, point.y - size * 0.5f, size, size);
+                return true;
+            }
+
+            Rect local = DrawnArea(picture, rect.rect);
+            Canvas canvas = rect.GetComponentInParent<Canvas>();
+            if (canvas == null)
                 return false;
+            Canvas root = canvas.rootCanvas;
+            Camera cam = root.renderMode == RenderMode.ScreenSpaceOverlay
+                ? null
+                : (root.worldCamera != null ? root.worldCamera : Camera.main);
 
-            float height = GameFx.ScreenHeightOf(item, 120f);
-            width = height;
-            if (item is RectTransform rect && rect.rect.height > 0.01f)
-                width = height * rect.rect.width / rect.rect.height;
-            width = Mathf.Clamp(width, 60f, Screen.width * 0.35f);
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(local.min));
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(local.max));
+            screenRect = Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+            return screenRect.width > 1f && screenRect.height > 1f;
+        }
 
-            basePos = centre + Vector2.down * height * 0.42f;
-            return true;
+        /// <summary>The item's own picture, or else its biggest visible child picture.</summary>
+        private static Image PictureOf(Transform item)
+        {
+            Image own = item.GetComponent<Image>();
+            if (own != null && own.enabled && own.sprite != null)
+                return own;
+
+            Image best = null;
+            float bestSize = 0f;
+            foreach (Image img in item.GetComponentsInChildren<Image>())
+            {
+                if (!img.enabled || img.sprite == null)
+                    continue;
+                float size = img.rectTransform.rect.width * img.rectTransform.rect.height;
+                if (size > bestSize)
+                {
+                    best = img;
+                    bestSize = size;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Part of the box the sprite covers (a "preserve aspect" picture leaves empty bands).</summary>
+        private static Rect DrawnArea(Image picture, Rect box)
+        {
+            if (picture == null || picture.sprite == null || !picture.preserveAspect || box.height <= 0f)
+                return box;
+
+            float aspect = picture.sprite.rect.width / picture.sprite.rect.height;
+            Vector2 size = box.width / box.height > aspect
+                ? new Vector2(box.height * aspect, box.height)
+                : new Vector2(box.width, box.width / aspect);
+            return new Rect(box.center - size * 0.5f, size);
         }
 
         // ------------------------------------------------------------------ item -> objects on the counter

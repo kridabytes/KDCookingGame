@@ -52,6 +52,8 @@ namespace MultiTechStudio.Cooking2D
 
         // Built in code when no particle is assigned (the juice machine).
         private JuicePourEffect juicePour;
+        // Built in code for the coffee machine: replaces the scene particle (juicePourParticle).
+        private CoffeePourEffect coffeePour;
 
         [Header("Sound")]
         public AudioSource fillsound;
@@ -122,47 +124,24 @@ namespace MultiTechStudio.Cooking2D
                     Place(glassImg.rectTransform, Vector2.one, Vector2.zero, Vector2.one);
             }
 
-            // Stream: from just inside the nozzle to the opening of the cup.
-            // (A drop is drawn around its point, so keep the ends inside by part of its size.)
+            // Stream: from the lower edge of the nozzle to the opening of the cup (it goes in
+            // behind the cup's front). Anchored inside the machine, so it holds on every screen.
             float unit = box.y / CoffeeDesignHeight;
-            float startY = nozzleY - CoffeeStreamWidth * 0.35f * unit;
-            float endY = trayY + cupHeight * 0.8f + CoffeeStreamWidth * 0.15f * unit;
+            float streamWidth = CoffeeStreamWidth * 0.7f * unit;
+            float startY = nozzleY - 1f * unit;   // tucked 1px into the nozzle: no gap, nothing above it
+            float endY = trayY + cupHeight * 0.8f;
 
-            ParticleSystem stream = juicePourParticle;
-            stream.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            RectTransform streamRect = stream.transform as RectTransform;
-            stream.transform.SetParent(machine, false);
-            stream.transform.localRotation = Quaternion.identity;
-            stream.transform.localScale = Vector3.one * unit;
-            if (streamRect != null)
+            if (coffeePour == null)
             {
-                Vector2 anchor = new Vector2(nozzleX / box.x, startY / box.y);
-                streamRect.anchorMin = streamRect.anchorMax = anchor;
-                streamRect.pivot = new Vector2(0.5f, 0.5f);
-                streamRect.sizeDelta = Vector2.zero;
-                streamRect.anchoredPosition3D = Vector3.zero;
+                Color coffee = pourColor.a > 0f ? pourColor : CoffeeColor;
+                coffeePour = CoffeePourEffect.Create(machine, cupRect.parent == machine ? cupRect : null, coffee);
             }
+            coffeePour.Place(new Vector2(nozzleX / box.x, startY / box.y), endY / box.y, streamWidth / box.x);
+            coffeePour.SetParticleScale(streamWidth);
 
-            // Sizes are in canvas pixels from here on, so the stream scales with the screen.
-            ParticleSystem.MainModule main = stream.main;
-            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            float lifetime = 0.3f;
-            main.startLifetime = lifetime;
-            main.startSize = CoffeeStreamWidth;
-            main.startSpeed = Mathf.Max(CoffeeStreamWidth * 0.4f, (startY - endY) / unit) / lifetime;
-            main.gravityModifier = 0f;
-
-            ParticleSystem.VelocityOverLifetimeModule velocity = stream.velocityOverLifetime;
-            velocity.enabled = false;
-            ParticleSystem.TextureSheetAnimationModule sheet = stream.textureSheetAnimation;
-            sheet.enabled = false;
-            ParticleSystem.ShapeModule shape = stream.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.position = Vector3.zero;
-            shape.rotation = new Vector3(90f, 0f, 0f); // straight down
-            shape.scale = Vector3.one;
+            // The old hand-placed particle is not used any more.
+            juicePourParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            juicePourParticle.gameObject.SetActive(false);
 
             coffeeLayoutDone = true;
         }
@@ -179,7 +158,7 @@ namespace MultiTechStudio.Cooking2D
         // Screen size changed: the cup is anchored, only the stream needs the machine's new size.
         private void OnRectTransformDimensionsChange()
         {
-            if (coffeeLayoutDone && juicePourParticle != null)
+            if (coffeeLayoutDone && coffeePour == null && juicePourParticle != null)
                 juicePourParticle.transform.localScale = Vector3.one * (((RectTransform)transform).rect.height / CoffeeDesignHeight);
         }
 
@@ -187,7 +166,11 @@ namespace MultiTechStudio.Cooking2D
 
         void StartPourEffect()
         {
-            if (juicePour != null)
+            if (coffeePour != null)
+            {
+                coffeePour.Play();
+            }
+            else if (juicePour != null)
             {
                 juicePour.Play();
             }
@@ -200,7 +183,9 @@ namespace MultiTechStudio.Cooking2D
 
         void StopPourEffect()
         {
-            if (juicePour != null)
+            if (coffeePour != null)
+                coffeePour.Stop();
+            else if (juicePour != null)
                 juicePour.Stop();
             else if (juicePourParticle != null)
                 juicePourParticle.Stop();
@@ -213,6 +198,9 @@ namespace MultiTechStudio.Cooking2D
         /// </summary>
         private void SetUpPourEffect()
         {
+            if (coffeePour != null)
+                return;   // the coffee machine has its own stream (LayoutCoffeeMachine)
+
             if (juicePourParticle != null)
             {
                 // Keep its place and size from the scene, but give it a proper coffee stream look.
@@ -432,6 +420,14 @@ namespace MultiTechStudio.Cooking2D
         /// <summary>
         /// Helper for Helping Hand booster to auto-serve juice if possible.
         /// </summary>
+        /// <summary>Instant Cook was started mid-level: juice is ready at once from now on.</summary>
+        public void RefreshBoosterTimes()
+        {
+            if (!isSet || levelController == null || levelController.levelConfig == null)
+                return;
+            juicingTime = GameManager.instance.boosterManager.IsBoosterOn(BoosterType.InstantCook) ? 0 : levelController.levelConfig.juicingTime;
+        }
+
         public void AutoOrderServe()
         {
             if (levelController == null)

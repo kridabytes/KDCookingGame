@@ -33,6 +33,16 @@ public static class TruckKeys
     {
         if (t == null)
             return -1;
+
+        // One popup for every truck: it knows which truck each level button / chest belongs to.
+        TruckLevelsPopup shared = TruckLevelsPopup.Get();
+        if (shared != null)
+        {
+            int truck = shared.TruckOfItem(t);
+            if (truck >= 0)
+                return truck;
+        }
+
         GameObject[] popups = Popups();
         for (int i = 0; i < popups.Length; i++)
         {

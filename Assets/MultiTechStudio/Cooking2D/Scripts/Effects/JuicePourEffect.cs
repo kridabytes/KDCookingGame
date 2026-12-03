@@ -304,6 +304,7 @@ namespace MultiTechStudio.Cooking2D
 
         private const string CoffeeShineName = "Coffee Shine";
         private const string CoffeeSplashName = "Coffee Splash";
+        private const string CoffeeSteamName = "Coffee Steam";
 
         /// <summary>
         /// Gives the coffee machine's hand-placed particle a proper "coffee pouring" look.
@@ -368,9 +369,13 @@ namespace MultiTechStudio.Cooking2D
             sizeOverLife.enabled = true;
             sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.8f));
 
+            // Each drop is stretched along its fall, so the drops melt into one smooth stream
+            // (round dots side by side looked like a string of beads).
             ParticleSystemRenderer renderer = stream.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = material;
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.lengthScale = 1.8f;
+            renderer.velocityScale = 0f;
             int order = renderer.sortingOrder;
 
             // ---- highlight: a thin light line on one side of the stream (gloss)
@@ -434,7 +439,43 @@ namespace MultiTechStudio.Cooking2D
             splashSize.enabled = true;
             splashSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.3f));
             ParticleSystemRenderer splashRenderer = splash.GetComponent<ParticleSystemRenderer>();
+            splashRenderer.renderMode = ParticleSystemRenderMode.Billboard;
             splashRenderer.sortingOrder = order + 2;
+
+            // ---- soft steam rising from the cup: it is hot coffee
+            GameObject steamGo = Object.Instantiate(splashGo, stream.transform);
+            steamGo.name = CoffeeSteamName;
+            foreach (Transform child in steamGo.transform)
+                Object.Destroy(child.gameObject);
+            steamGo.transform.position = splashGo.transform.position;
+            ParticleSystem steam = steamGo.GetComponent<ParticleSystem>();
+            ParticleSystem.MainModule steamMain = steam.main;
+            steamMain.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.4f);
+            steamMain.startSpeed = new ParticleSystem.MinMaxCurve(width * 1.2f, width * 2.2f);
+            steamMain.startSize = new ParticleSystem.MinMaxCurve(width * 0.7f, width * 1.1f);
+            steamMain.startColor = new Color(1f, 1f, 1f, 0.3f);
+            ParticleSystem.EmissionModule steamEmission = steam.emission;
+            steamEmission.rateOverTime = 7f;
+            ParticleSystem.ShapeModule steamShape = steam.shape;
+            steamShape.angle = 12f;
+            steamShape.radius = width * 0.6f;
+            ParticleSystem.ForceOverLifetimeModule steamForce = steam.forceOverLifetime;
+            steamForce.enabled = false;
+            ParticleSystem.VelocityOverLifetimeModule steamWobble = steam.velocityOverLifetime;
+            steamWobble.enabled = true;
+            steamWobble.space = ParticleSystemSimulationSpace.Local;
+            steamWobble.x = new ParticleSystem.MinMaxCurve(-width * 0.6f, width * 0.6f);
+            steamWobble.y = new ParticleSystem.MinMaxCurve(0f, 0f);   // all three axes must use the same mode
+            steamWobble.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+            ParticleSystem.SizeOverLifetimeModule steamSize = steam.sizeOverLifetime;
+            steamSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.8f)); // puffs grow as they rise
+            ParticleSystem.ColorOverLifetimeModule steamColor = steam.colorOverLifetime;
+            var steamFade = new Gradient();
+            steamFade.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0f, 1f) });
+            steamColor.color = steamFade;
+            steam.GetComponent<ParticleSystemRenderer>().sortingOrder = order + 3;
 
             stream.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }

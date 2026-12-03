@@ -47,8 +47,22 @@ namespace MultiTechStudio.Cooking2D
                 LevelManager.Instance.OpenLevelCompleteUi();
                 return;
             }
+
+            // In the truck popup the level is only picked: its rewards and goals show beside it, Play starts it.
+            TruckLevelsPopup popup = GetComponentInParent<TruckLevelsPopup>();
+            if (popup != null)
+            {
+                popup.SelectLevel(this);
+                return;
+            }
             LevelManager.Instance.OpenLevelSelectUi(this);
         }
+
+        /// <summary>The player can open this level (it is unlocked).</summary>
+        public bool IsOpen => levelBtn != null && levelBtn.interactable;
+
+        /// <summary>All 3 levels of this button are won.</summary>
+        public bool IsFinished => isLevelDone != null && isLevelDone.Length > 0 && levelNoDone >= isLevelDone.Length;
 
         public void SetData(int _no, int _levelNo, bool _isInteractable = false, RewardType _rewardType = RewardType.Diamond)
         {

@@ -168,6 +168,28 @@ private Sprite GetPlatePizzaSprite()
         private float ovenCookTime;
         private float ovenBurnTime;
 
+        // Set by SetData: this stove takes its cooking / burning times from the level.
+        private bool hasLevelTimes;
+
+        /// <summary>Instant Cook / Super Cooker was started mid-level: use the new cooking and burning times.</summary>
+        public void RefreshBoosterTimes()
+        {
+            if (levelController == null || levelController.levelConfig == null)
+                return;
+
+            if (isPizzaMode || isCupcakeMode)
+            {
+                ApplyOvenBoosters();
+                return;
+            }
+            if (!hasLevelTimes)
+                return;   // an oven that has not cooked yet keeps its own times
+
+            BoosterManager boosters = GameManager.instance.boosterManager;
+            baseCoockingTime = boosters.IsBoosterOn(BoosterType.InstantCook) ? 0 : levelController.levelConfig.baseCoockingTime;
+            baseBurningTime = boosters.IsBoosterOn(BoosterType.SuperCooker) ? Mathf.Infinity : levelController.levelConfig.baseBurningTime;
+        }
+
         /// <summary>Instant Cook and Super Cooker for the pizza / cupcake oven.</summary>
         private void ApplyOvenBoosters()
         {
@@ -593,6 +615,7 @@ private Sprite GetPlatePizzaSprite()
             objectType = _objectType;
             Debug.Log("SetData called for: " + objectType);
             levelController = _levelController;
+            hasLevelTimes = true;
             baseCoockingTime = GameManager.instance.boosterManager.IsBoosterOn(BoosterType.InstantCook) ? 0 : levelController.levelConfig.baseCoockingTime;
             baseBurningTime = GameManager.instance.boosterManager.IsBoosterOn(BoosterType.SuperCooker) ? Mathf.Infinity : levelController.levelConfig.baseBurningTime;
             baseCookImages = GameManager.instance.upgradeManager.GetCookBaseImageAsLevel(objectType);

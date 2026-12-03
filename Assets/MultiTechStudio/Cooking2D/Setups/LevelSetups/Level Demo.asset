@@ -100,3 +100,8 @@ MonoBehaviour:
   targetFail: 0
   rewardType: 0
   rewardAmount: 1
+  isTutorialLevel: 0
+  hasTopping2: 0
+  hasTopping3: 0
+  isPizzaLevel: 0
+  isLevel2Tutorial: 0

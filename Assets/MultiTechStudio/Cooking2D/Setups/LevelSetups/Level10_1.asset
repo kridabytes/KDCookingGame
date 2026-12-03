@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   ObjectsForLevel:
   - objectType: 0
-    noOfObject: 2
+    noOfObject: 3
     baseDish: 0
     mustHave: 0
     notHave: 1
@@ -24,12 +24,12 @@ MonoBehaviour:
     mustHave: 0
     notHave: 1
   - objectType: 2
-    noOfObject: 2
+    noOfObject: 3
     baseDish: 0
     mustHave: 0
     notHave: 1
   - objectType: 8
-    noOfObject: 1
+    noOfObject: 3
     baseDish: 0
     mustHave: 0
     notHave: 1
@@ -78,9 +78,9 @@ MonoBehaviour:
     baseDish: 0
     mustHave: 2
     notHave: 5
-  baseCoockingTime: 4
+  baseCoockingTime: 2
   baseBurningTime: 10
-  juicingTime: 4
+  juicingTime: 2
   allOrders:
   - time: 2
     coockBase: 2
@@ -93,15 +93,15 @@ MonoBehaviour:
     - coockBase: 13
       isTopping: 0
       allToppings: 
-      orderCompleted: 0
-      coinReward: 0
+      orderCompleted: 1
+      coinReward: 10
     - coockBase: 14
       isTopping: 0
       allToppings: 
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 10
+    orderCompleted: 1
+    coinReward: 14
   - time: 5
     coockBase: 2
     isTopping: 1
@@ -113,10 +113,10 @@ MonoBehaviour:
     - coockBase: 8
       isTopping: 0
       allToppings: 
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 10
+    orderCompleted: 1
+    coinReward: 14
   - time: 5
     coockBase: 2
     isTopping: 1
@@ -128,10 +128,10 @@ MonoBehaviour:
     - coockBase: 2
       isTopping: 1
       allToppings: 05000000
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 14
+    orderCompleted: 1
+    coinReward: 14
   - time: 5
     coockBase: 2
     isTopping: 1
@@ -143,25 +143,25 @@ MonoBehaviour:
     - coockBase: 13
       isTopping: 0
       allToppings: 
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 10
+    orderCompleted: 1
+    coinReward: 14
   - time: 5
     coockBase: 14
     isTopping: 0
     allToppings: 
-    orderStatus: 4
+    orderStatus: 3
     botMain: {fileID: 0}
     multiOrder: 1
     allMultiOrders:
     - coockBase: 13
       isTopping: 0
       allToppings: 
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 10
+    orderCompleted: 1
+    coinReward: 10
   - time: 5
     coockBase: 13
     isTopping: 0
@@ -173,10 +173,10 @@ MonoBehaviour:
     - coockBase: 2
       isTopping: 1
       allToppings: 05000000
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 14
+    orderCompleted: 1
+    coinReward: 10
   - time: 5
     coockBase: 2
     isTopping: 1
@@ -185,8 +185,8 @@ MonoBehaviour:
     botMain: {fileID: 0}
     multiOrder: 0
     allMultiOrders: []
-    orderCompleted: 0
-    coinReward: 0
+    orderCompleted: 1
+    coinReward: 14
   - time: 5
     coockBase: 2
     isTopping: 1
@@ -195,8 +195,8 @@ MonoBehaviour:
     botMain: {fileID: 0}
     multiOrder: 0
     allMultiOrders: []
-    orderCompleted: 0
-    coinReward: 0
+    orderCompleted: 1
+    coinReward: 14
   - time: 5
     coockBase: 2
     isTopping: 1
@@ -208,10 +208,10 @@ MonoBehaviour:
     - coockBase: 14
       isTopping: 0
       allToppings: 
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 10
+    orderCompleted: 1
+    coinReward: 14
   - time: 5
     coockBase: 2
     isTopping: 0
@@ -223,10 +223,10 @@ MonoBehaviour:
     - coockBase: 8
       isTopping: 0
       allToppings: 
-      orderCompleted: 0
-      coinReward: 0
-    orderCompleted: 0
-    coinReward: 0
+      orderCompleted: 1
+      coinReward: 10
+    orderCompleted: 1
+    coinReward: 9
   targetType: 2
   targetAmount: 18
   targetLimit: 0

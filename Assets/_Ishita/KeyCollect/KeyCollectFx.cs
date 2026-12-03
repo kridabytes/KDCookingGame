@@ -103,6 +103,7 @@ public class KeyCollectFx : MonoBehaviour
         landed = false;
         runningShown = PlayerPrefs.GetInt(PrefBefore, UiManager.TotalKey);
         var runner = new GameObject("KeyCollectFx").AddComponent<KeyCollectFx>();
+        InputBlocker.Block(runner);   // nothing can be clicked until the key has landed
         runner.StartCoroutine(runner.Run(btn, PlayerPrefs.GetInt(PrefAmount, 0)));
     }
 
@@ -338,6 +339,7 @@ public class KeyCollectFx : MonoBehaviour
         running = false;
         landed = false;
         GiveScrollBack();
+        InputBlocker.Unblock(this);   // animation done: clicks work again
 
         // Locks that now have enough keys start their unlock animation.
         foreach (LevelButtonMain btn in FindObjectsByType<LevelButtonMain>(FindObjectsSortMode.None))
@@ -352,6 +354,7 @@ public class KeyCollectFx : MonoBehaviour
         running = false;
         landed = false;
         GiveScrollBack();
+        InputBlocker.Unblock(this);
     }
 
     // ------------------------------------------------------------------ finding the lock

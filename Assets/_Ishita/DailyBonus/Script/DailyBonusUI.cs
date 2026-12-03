@@ -3,6 +3,8 @@ using UnityEngine.UI;
 using TMPro;
 using MultiTechStudio.Cooking2D;
 using System;
+using System.Collections.Generic;
+using DG.Tweening;
 
 public class DailyBonusUI : MonoBehaviour
 {
@@ -18,6 +20,15 @@ public class DailyBonusUI : MonoBehaviour
 
     public static DailyBonusUI Instance;
     public AudioSource buttonsound;
+
+    [Header("7-Day Streak")]
+    [Tooltip("Picture that marks a collected day (rewardStreak/streakcount/compliteStreak). " +
+             "It is copied onto every collected day. Found by name if left empty.")]
+    public Image streakMark;
+    [Tooltip("The day numbers 1..7 of the streak bar, in order. Found by name if left empty.")]
+    public RectTransform[] streakDays;
+
+    private readonly List<Image> streakMarks = new List<Image>();
 
     private void Awake()
     {
@@ -65,6 +76,20 @@ public class DailyBonusUI : MonoBehaviour
     public void Dailybonusui()
     {
         int lastClaimedDay = PlayerPrefs.GetInt(CURRENT_DAY_CLIMEBTNINDEX, 0);
+
+        // All 7 days were collected: a new streak starts today.
+        if (lastClaimedDay >= bonusCollector.days.Count)
+        {
+            lastClaimedDay = 0;
+            PlayerPrefs.SetInt(CURRENT_DAY_CLIMEBTNINDEX, 0);
+            PlayerPrefs.Save();
+        }
+
+        // Opening it again must not add a second set of cards.
+        for (int i = parentofprefab.childCount - 1; i >= 0; i--)
+            Destroy(parentofprefab.GetChild(i).gameObject);
+
+        ShowStreak(lastClaimedDay, false);
 
         for (int i = 0; i < bonusCollector.days.Count; i++)
         {
@@ -141,7 +166,94 @@ public class DailyBonusUI : MonoBehaviour
         PlayerPrefs.Save();
 
         clickedButton.interactable = false;
-        PopupAnimation.Hide(dailybonusPanel);
+
+        // Today's day lights up on the streak bar, then the popup closes.
+        ShowStreak(dayIndex + 1, true);
+        DOVirtual.DelayedCall(0.8f, () => PopupAnimation.Hide(dailybonusPanel), ignoreTimeScale: true)
+                 .SetLink(dailybonusPanel);
+    }
+
+    // ------------------------------------------------------------------ 7-day streak
+
+    /// <summary>
+    /// Marks the first <paramref name="collectedDays"/> days of the streak bar as collected.
+    /// <paramref name="popNewest"/>: the last one pops in (it was collected just now).
+    /// </summary>
+    private void ShowStreak(int collectedDays, bool popNewest)
+    {
+        if (!FindStreakParts())
+            return;
+
+        for (int day = 0; day < streakDays.Length; day++)
+        {
+            bool collected = day < collectedDays;
+            Image mark = StreakMarkFor(day);
+            mark.gameObject.SetActive(collected);
+            mark.transform.DOKill();
+            mark.transform.localScale = Vector3.one;
+
+            if (collected && popNewest && day == collectedDays - 1)
+            {
+                mark.transform.localScale = Vector3.zero;
+                mark.transform.DOScale(1f, 0.45f).SetEase(Ease.OutBack, 2.5f).SetUpdate(true).SetLink(mark.gameObject);
+                streakDays[day].DOKill(true);
+                streakDays[day].DOPunchScale(Vector3.one * 0.35f, 0.45f, 6, 0.6f).SetUpdate(true).SetLink(streakDays[day].gameObject);
+            }
+        }
+    }
+
+    /// <summary>The mark of <paramref name="day"/> (0..6): the scene picture for the first day, copies for the others.</summary>
+    private Image StreakMarkFor(int day)
+    {
+        if (streakMarks.Count == 0)
+            streakMarks.Add(streakMark);
+
+        while (streakMarks.Count <= day)
+        {
+            Image copy = Instantiate(streakMark, streakMark.transform.parent);
+            copy.name = streakMark.name + " " + (streakMarks.Count + 1);
+            // Right behind the numbers, like the original, so the number stays readable.
+            copy.transform.SetSiblingIndex(streakMark.transform.GetSiblingIndex() + 1);
+            streakMarks.Add(copy);
+        }
+
+        // Centred on its day number (same height as the original mark).
+        Image mark = streakMarks[day];
+        RectTransform rt = mark.rectTransform;
+        rt.anchoredPosition = new Vector2(streakDays[day].anchoredPosition.x, streakMark.rectTransform.anchoredPosition.y);
+        return mark;
+    }
+
+    /// <summary>Finds compliteStreak and the numbers 1..7 in the popup when they are not set in the Inspector.</summary>
+    private bool FindStreakParts()
+    {
+        if (streakMark == null && dailybonusPanel != null)
+        {
+            foreach (Image image in dailybonusPanel.GetComponentsInChildren<Image>(true))
+            {
+                if (image.name == "compliteStreak")
+                {
+                    streakMark = image;
+                    break;
+                }
+            }
+        }
+        if (streakMark == null)
+            return false;
+
+        if (streakDays == null || streakDays.Length == 0)
+        {
+            Transform bar = streakMark.transform.parent;
+            var days = new List<RectTransform>();
+            for (int n = 1; n <= bonusCollector.days.Count; n++)
+            {
+                Transform number = bar.Find(n.ToString());
+                if (number != null)
+                    days.Add((RectTransform)number);
+            }
+            streakDays = days.ToArray();
+        }
+        return streakDays.Length > 0;
     }
 
     bool CanShowDailyReward()
