@@ -7,6 +7,8 @@ namespace MultiTechStudio.Cooking2D
         public GameObject garlicBreadVisual;
         public bool isFilled;
         public Sprite finalGarlicSprite;
+        [Tooltip("Sound played when the bread is served (Sounds/SurvFoodSound). Garlic bread levels may have no MainDish to borrow it from.")]
+        public AudioSource serveSound;
 
         private LevelController levelController;
 
@@ -38,6 +40,28 @@ namespace MultiTechStudio.Cooking2D
             if (TutorialManager.instance != null && TutorialManager.instance.IsClickBlocked(ObjectType.GarlicBread, TutorialClickSource.Plate))
                 return;
             TryServe();
+        }
+
+        private void PlayServeSound()
+        {
+            AudioSource src = serveSound;
+            if (src == null && MainDish.instance != null)
+                src = MainDish.instance.servfoodSound;
+            if (src == null)
+            {
+                // A garlic-bread-only level has no active MainDish: borrow the shared serve sound from any dish.
+                MainDish anyDish = FindFirstObjectByType<MainDish>(FindObjectsInactive.Include);
+                if (anyDish != null)
+                    src = anyDish.servfoodSound;
+                serveSound = src; // remember it for the next serve
+            }
+            if (src == null || AudioManager.Instance == null)
+                return;
+
+            if (src.isActiveAndEnabled)
+                AudioManager.Instance.PlayTrivialSounds(src);
+            else if (src.clip != null && AudioManager.Instance.btnClick != null && AudioManager.IsSoundOn())
+                AudioManager.Instance.btnClick.PlayOneShot(src.clip, src.volume);
         }
 
         /// <summary>True while the bread is still flying onto the plate (hidden until it lands).</summary>
@@ -90,8 +114,7 @@ namespace MultiTechStudio.Cooking2D
             if (!orderWaiting)
                 return false;
 
-            if (MainDish.instance != null && MainDish.instance.servfoodSound != null)
-                MainDish.instance.servfoodSound.Play();
+            PlayServeSound();
 
             GameObject animDish = Instantiate(
                 gameObject,

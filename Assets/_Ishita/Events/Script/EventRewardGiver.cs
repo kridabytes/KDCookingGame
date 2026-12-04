@@ -66,7 +66,13 @@ public static class EventRewardGiver
             return null;
 
         PersistentCanvas bar = UiManager.Instance.allCanvas.persistent;
-        Transform playButton = bar.btn != null ? bar.btn.transform : null;
+        // bar.btn is the whole Home panel: fly to its "Play" button so only that button bounces.
+        Transform playButton = null;
+        if (bar.btn != null)
+        {
+            playButton = bar.btn.transform.Find("Play");
+            if (playButton == null) playButton = bar.btn.transform;
+        }
 
         switch (type)
         {

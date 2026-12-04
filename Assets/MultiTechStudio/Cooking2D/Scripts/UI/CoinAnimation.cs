@@ -38,6 +38,10 @@ namespace MultiTechStudio.Cooking2D
         [Tooltip("Gap between two icons when several are spawned.")]
         [SerializeField] private float staggerDelay = 0.04f;
 
+        [Header("Sound")]
+        [Tooltip("Play the coin sound (AudioManager.coinSource) as the icons land in the counter.")]
+        [SerializeField] private bool playLandSound = true;
+
         private int IconCount => isMultiple ? Mathf.Max(1, multipleCount) : 1;
 
         /// <summary>Seconds from PlayAnim() until the first icon reaches the counter.</summary>
@@ -91,9 +95,23 @@ namespace MultiTechStudio.Cooking2D
 
             flight.OnComplete(() =>
             {
+                PlayLandSound(index);
                 BounceCounterIcon();
                 Destroy(icon);
             });
+        }
+
+        // One "clink" for every other icon that lands (cycles the coin sources so they overlap nicely).
+        private void PlayLandSound(int index)
+        {
+            if (!playLandSound || index % 2 != 0 || AudioManager.Instance == null)
+                return;
+
+            AudioSource[] sources = AudioManager.Instance.coinSource;
+            if (sources == null || sources.Length == 0)
+                return;
+
+            AudioManager.Instance.PlayTrivialSounds(sources[(index / 2) % sources.Length]);
         }
 
         private void BounceCounterIcon()

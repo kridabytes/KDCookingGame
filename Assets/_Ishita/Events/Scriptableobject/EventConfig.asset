@@ -17,8 +17,8 @@ MonoBehaviour:
   nameKey: event_strawberry_name
   introLine: Serve customers, collect strawberries and win big rewards!
   introLineKey: event_strawberry_intro
-  startUtc: 2026-11-27 05:30
-  endUtc: 2026-12-04 00:00
+  startUtc: 2026-12-04 05:30
+  endUtc: 2026-12-15 00:00
   pointName: Strawberries
   pointNameKey: event_strawberry_points
   pointsPerOrder: 2
@@ -32,7 +32,6 @@ MonoBehaviour:
   pointIcon: {fileID: 3897586406813748843, guid: c3d1c0eb076a34343b5c5a8e9c0c9a2c, type: 3}
   banner: {fileID: 21300000, guid: 12a4a9298c984a7f994a5167bd1d3924, type: 3}
   grandChest: {fileID: 5923222873912078516, guid: 1b1d0defd6357b54387c556c24c2e811, type: 3}
-  tintColor: {r: 1, g: 0.85, b: 0.9, a: 1}
   milestones:
   - pointsNeeded: 500
     isGrandChest: 0

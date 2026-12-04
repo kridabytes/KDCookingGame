@@ -193,6 +193,173 @@ public static class RewardFly
     }
 
     /// <summary>
+    /// Several rewards in a line (shop booster packs): the pictures pop out of <paramref name="from"/>
+    /// into a neat row in the middle of the screen (each with its "×N" label), float for a moment,
+    /// then fly one after another on a soft curve into <paramref name="to"/> (the Home Play button).
+    /// </summary>
+    /// <param name="onEachArrived">Runs as each picture lands (index), e.g. for a sound.</param>
+    /// <param name="onAllArrived">Runs after the last one landed.</param>
+    public static void PlayLine(System.Collections.Generic.IList<Sprite> sprites, string label, RectTransform from,
+        Transform to, float delay = 0f, Action<int> onEachArrived = null, Action onAllArrived = null)
+    {
+        Canvas canvas = from != null ? from.GetComponentInParent<Canvas>(true) : null;
+        if (sprites == null || sprites.Count == 0 || from == null || to == null || canvas == null)
+        {
+            onAllArrived?.Invoke();
+            return;
+        }
+
+        Canvas root = canvas.rootCanvas;
+        Camera rootCam = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
+        RectTransform rootRect = (RectTransform)root.transform;
+
+        int n = sprites.Count;
+        float rootWidth = rootRect.rect.width;
+        float size = Mathf.Clamp(rootWidth / (n + 3f), 110f, 170f);
+        float step = size * 1.2f;
+
+        Vector3 startPos = WorldPointOnCanvas(from, root, rootCam);
+        Vector3 endPos = WorldPointOnCanvas(to, root, rootCam);
+        Transform target = to;
+
+        const float popTime = 0.38f, popGap = 0.07f, holdTime = 0.45f, flyTime = 0.62f, flyGap = 0.11f;
+        int landed = 0;
+
+        for (int i = 0; i < n; i++)
+        {
+            Sprite sprite = sprites[i];
+            if (sprite == null) { landed++; continue; }
+            int index = i;
+
+            var flyer = new GameObject("Reward Line " + sprite.name, typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+            flyer.layer = root.gameObject.layer;
+            var rect = (RectTransform)flyer.transform;
+            rect.SetParent(root.transform, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            Canvas own = flyer.AddComponent<Canvas>();
+            own.overrideSorting = true;
+            own.sortingOrder = SortingOrder;
+
+            Image img = flyer.GetComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            Vector2 s = sprite.rect.size;
+            float aspect = s.y > 0f ? s.x / s.y : 1f;
+            rect.sizeDelta = aspect >= 1f ? new Vector2(size, size / aspect) : new Vector2(size * aspect, size);
+
+            if (!string.IsNullOrEmpty(label))
+            {
+                var lbl = new GameObject("Amount", typeof(RectTransform));
+                lbl.layer = flyer.layer;
+                var lr = (RectTransform)lbl.transform;
+                lr.SetParent(rect, false);
+                lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0f);
+                lr.pivot = new Vector2(0.5f, 1f);
+                lr.anchoredPosition = new Vector2(0f, 6f);
+                lr.sizeDelta = new Vector2(size * 1.2f, size * 0.4f);
+                var tmp = lbl.AddComponent<TMPro.TextMeshProUGUI>();
+                tmp.text = label;
+                tmp.alignment = TMPro.TextAlignmentOptions.Center;
+                tmp.fontSize = size * 0.3f;
+                tmp.fontStyle = TMPro.FontStyles.Bold;
+                tmp.color = Color.white;
+                tmp.outlineWidth = 0.25f;
+                tmp.outlineColor = new Color32(90, 40, 0, 255);
+                tmp.raycastTarget = false;
+            }
+
+            // Slot in the row (centre of the screen, a little above the middle).
+            Vector3 local = new Vector3((i - (n - 1) * 0.5f) * step, size * 0.35f, 0f);
+            Vector3 slot = root.transform.TransformPoint(local);
+
+            rect.position = startPos;
+            rect.localScale = Vector3.zero;
+
+            Vector3 mid = (slot + endPos) * 0.5f;
+            Vector3 dir = endPos - slot;
+            Vector3 side = new Vector3(-dir.y, dir.x, 0f).normalized;
+            float bend = dir.magnitude * 0.25f;
+            Vector3 control = mid + side * bend * (i % 2 == 0 ? 1f : -1f) + root.transform.up * bend * 0.6f;
+
+            CanvasGroup group = flyer.GetComponent<CanvasGroup>();
+            Sequence seq = DOTween.Sequence().SetUpdate(true).SetLink(flyer);
+            seq.AppendInterval(delay + i * popGap);
+
+            // 1. Pop out of the card into its place in the row.
+            seq.Append(rect.DOMove(slot, popTime).SetEase(Ease.OutCubic));
+            seq.Join(rect.DOScale(1f, popTime).SetEase(Ease.OutBack, 2f));
+            seq.Join(rect.DOLocalRotate(new Vector3(0f, 0f, i % 2 == 0 ? 8f : -8f), popTime * 0.5f)
+                .SetEase(Ease.OutSine).SetLoops(2, LoopType.Yoyo));
+
+            // 2. Float together for a moment (all of them wait for the last one to arrive).
+            float waitForRow = (n - 1 - i) * popGap + holdTime;
+            seq.Append(rect.DOScale(1.08f, waitForRow * 0.5f).SetEase(Ease.InOutSine).SetLoops(2, LoopType.Yoyo));
+            seq.AppendInterval(i * flyGap);
+
+            // 3. One after another, swoop into the Play button and shrink.
+            float t = 0f;
+            seq.Append(DOTween.To(() => t, v =>
+            {
+                t = v;
+                float u = 1f - v;
+                rect.position = u * u * slot + 2f * u * v * control + v * v * endPos;
+            }, 1f, flyTime).SetEase(Ease.InOutCubic));
+            seq.Join(rect.DOScale(0.25f, flyTime).SetEase(Ease.InSine));
+            seq.Join(rect.DOLocalRotate(new Vector3(0f, 0f, 14f), flyTime).SetEase(Ease.InOutSine));
+            seq.Insert(seq.Duration() - flyTime * 0.18f, group.DOFade(0f, flyTime * 0.18f));
+
+            seq.OnComplete(() =>
+            {
+                Vector3 hit = rect.position;
+                UnityEngine.Object.Destroy(flyer);
+                ArrivalBurst(root, sprite, hit, size);
+                if (target != null)
+                {
+                    target.DOKill(true);
+                    target.DOPunchScale(Vector3.one * 0.18f, 0.3f, 7, 0.6f).SetUpdate(true);
+                }
+                onEachArrived?.Invoke(index);
+                landed++;
+                if (landed >= n)
+                    onAllArrived?.Invoke();
+            });
+            seq.OnKill(() =>
+            {
+                if (flyer != null)
+                    UnityEngine.Object.Destroy(flyer);
+            });
+        }
+    }
+
+    /// <summary>A soft "poof" where a reward lands: a ghost of the picture grows and fades.</summary>
+    private static void ArrivalBurst(Canvas root, Sprite sprite, Vector3 worldPos, float size)
+    {
+        var ghost = new GameObject("Reward Burst", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+        ghost.layer = root.gameObject.layer;
+        var rect = (RectTransform)ghost.transform;
+        rect.SetParent(root.transform, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(size * 0.6f, size * 0.6f);
+        rect.position = worldPos;
+        Canvas own = ghost.AddComponent<Canvas>();
+        own.overrideSorting = true;
+        own.sortingOrder = SortingOrder - 1;
+        Image img = ghost.GetComponent<Image>();
+        img.sprite = sprite;
+        img.preserveAspect = true;
+        img.raycastTarget = false;
+        img.color = new Color(1f, 1f, 1f, 0.7f);
+
+        CanvasGroup group = ghost.GetComponent<CanvasGroup>();
+        rect.localScale = Vector3.one * 0.6f;
+        DOTween.Sequence().SetUpdate(true).SetLink(ghost)
+            .Append(rect.DOScale(1.6f, 0.35f).SetEase(Ease.OutQuad))
+            .Join(group.DOFade(0f, 0.35f).SetEase(Ease.InQuad))
+            .OnComplete(() => UnityEngine.Object.Destroy(ghost));
+    }
+
+    /// <summary>
     /// The world position on <paramref name="canvas"/> that is drawn at the same screen spot as
     /// <paramref name="target"/> (works when the two are on different canvases / cameras).
     /// </summary>

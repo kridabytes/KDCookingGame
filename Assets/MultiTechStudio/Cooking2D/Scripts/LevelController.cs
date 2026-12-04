@@ -1248,60 +1248,38 @@ namespace MultiTechStudio.Cooking2D
             }
         }
 
+        private static void ServeAll(JuiceMachine[] machines)
+        {
+            if (machines == null)
+                return;
+            foreach (JuiceMachine machine in machines)
+            {
+                if (machine != null && machine.isActiveAndEnabled)
+                    machine.AutoOrderServe();
+            }
+        }
+
         public void HelpingHandBooster(ObjectType _objectType, bool _newOrder = false)
         {
             if (isHelpingHandBooster)
             {
+                // A level may have no 2nd dish or no juice machine: those lists are null, so skip them.
                 if (!_newOrder)
                 {
                     switch (_objectType)
                     {
-                        case ObjectType.MainDish1:
-                            foreach (MainDish dish in mainDishes)
-                            {
-                                dish.AutoOrderServe();
-                            }
-                            break;
-                        case ObjectType.MainDish2:
-                            foreach (MainDish dish in mainDishes2)
-                            {
-                                dish.AutoOrderServe();
-                            }
-                            break;
-                        case ObjectType.JuiceMachine1:
-                            foreach (JuiceMachine dish in juiceMachines)
-                            {
-                                dish.AutoOrderServe();
-                            }
-                            break;
-                        case ObjectType.JuiceMachine2:
-                            foreach (JuiceMachine dish in juiceMachines2)
-                            {
-                                dish.AutoOrderServe();
-                            }
-                            break;
-                        default:
-                            break;
+                        case ObjectType.MainDish1: ServeAll(mainDishes); break;
+                        case ObjectType.MainDish2: ServeAll(mainDishes2); break;
+                        case ObjectType.JuiceMachine1: ServeAll(juiceMachines); break;
+                        case ObjectType.JuiceMachine2: ServeAll(juiceMachines2); break;
                     }
                 }
                 else
                 {
-                    foreach (MainDish dish in mainDishes)
-                    {
-                        dish.AutoOrderServe();
-                    }
-                    foreach (MainDish dish in mainDishes2)
-                    {
-                        dish.AutoOrderServe();
-                    }
-                    foreach (JuiceMachine dish in juiceMachines)
-                    {
-                        dish.AutoOrderServe();
-                    }
-                    foreach (JuiceMachine dish in juiceMachines2)
-                    {
-                        dish.AutoOrderServe();
-                    }
+                    ServeAll(mainDishes);
+                    ServeAll(mainDishes2);
+                    ServeAll(juiceMachines);
+                    ServeAll(juiceMachines2);
                 }
             }
         }

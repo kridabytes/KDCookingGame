@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace MultiTechStudio.Cooking2D
 {
@@ -45,6 +46,12 @@ namespace MultiTechStudio.Cooking2D
         private const float RescanInterval = 0.5f;
         private float rescanTimer;
 
+        // Every Button gets the click sound automatically (also popups spawned later).
+        private const float ButtonScanInterval = 1f;
+        private float buttonScanTimer;
+        private readonly HashSet<Button> hookedButtons = new HashSet<Button>();
+        private float lastClickSoundTime = -1f;
+
         /// <summary>Fired whenever music/sound/vibrate changes, so any UI can refresh.</summary>
         public static event Action OnSettingsChanged;
 
@@ -67,10 +74,18 @@ namespace MultiTechStudio.Cooking2D
         {
             // Second pass after every object's Awake/OnEnable has run.
             ApplyAudioSettings();
+            HookAllButtons();
         }
 
         private void Update()
         {
+            buttonScanTimer -= Time.unscaledDeltaTime;
+            if (buttonScanTimer <= 0f)
+            {
+                buttonScanTimer = ButtonScanInterval;
+                HookAllButtons();
+            }
+
             if (isSoundEnabled && isMusicEnabled)
                 return;
 
@@ -171,6 +186,26 @@ namespace MultiTechStudio.Cooking2D
 
         #region Sound Public Methods
 
+        /// <summary>Adds the click sound to every Button that does not have it yet.</summary>
+        private void HookAllButtons()
+        {
+            Button[] buttons = FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (Button button in buttons)
+            {
+                if (button == null || !hookedButtons.Add(button))
+                    continue;
+
+                // Invisible full-screen hit areas (e.g. the Home panel tap area) stay silent.
+                Graphic g = button.targetGraphic;
+                if (g == null || g.color.a <= 0.01f)
+                    continue;
+
+                button.onClick.AddListener(OnButtonClick);
+            }
+
+            hookedButtons.RemoveWhere(b => b == null);
+        }
+
         public void OnButtonClick()
         {
             if (!IsSoundOn())
@@ -178,6 +213,11 @@ namespace MultiTechStudio.Cooking2D
 
             if (btnClick == null)
                 return;
+
+            // A button that already calls this from the Inspector would otherwise play it twice.
+            if (Time.unscaledTime - lastClickSoundTime < 0.08f)
+                return;
+            lastClickSoundTime = Time.unscaledTime;
 
             btnClick.Play();
 
